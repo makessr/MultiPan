@@ -56,37 +56,3 @@ func commitNewDownload(source, destination string) error {
 	// must still be absent at the final commit, even if another process created it.
 	return windows.MoveFileEx(s, d, 0)
 }
-
-func relayNoLink(p string) error {
-	name, e := windows.UTF16PtrFromString(p)
-	if e != nil {
-		return e
-	}
-	attrs, e := windows.GetFileAttributes(name)
-	if os.IsNotExist(e) {
-		return nil
-	}
-	if e != nil {
-		return e
-	}
-	if attrs&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-		return errors.New("中转缓存含链接或重解析点，已停止")
-	}
-	return nil
-}
-func relayOpenCache(file string) (*os.File, error) {
-	name, e := windows.UTF16PtrFromString(file)
-	if e != nil {
-		return nil, e
-	}
-	h, e := windows.CreateFile(name, windows.GENERIC_READ, windows.FILE_SHARE_READ, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
-	if e != nil {
-		return nil, e
-	}
-	var info windows.ByHandleFileInformation
-	if e = windows.GetFileInformationByHandle(h, &info); e != nil || info.FileAttributes&(windows.FILE_ATTRIBUTE_REPARSE_POINT|windows.FILE_ATTRIBUTE_DIRECTORY) != 0 || info.NumberOfLinks != 1 {
-		windows.CloseHandle(h)
-		return nil, errors.New("缓存不是独立常规文件，已停止")
-	}
-	return os.NewFile(uintptr(h), file), nil
-}

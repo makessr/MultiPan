@@ -19,7 +19,7 @@ try{
  const {default:component}=await import(url('component.mjs')),{control,calls}=await import(url('api.mjs')),{cleanup}=await import(url('hooks.mjs'));
  const props=reactive({accounts:[{id:'a',kind:'baidu',name:'private account'},{id:'b',kind:'quark',name:'other account'}],blocked:false,refreshKey:'0'}),events=[];
  const panel=component.setup(props,{expose(){},emit:(...args)=>events.push(args)});
- const makeRows=count=>Array.from({length:count},(_,i)=>({key:(i%4===0?'relay':'copy')+':'+i,kind:i%4===0?'relay':'copy',id:''+i,accountId:i%2?'a':'b',name:'文件'+i,state:'unknown',created:'2026-11-18T00:00:00Z',canCheck:i%4!==0}));
+ const makeRows=count=>Array.from({length:count},(_,i)=>({key:(i%4===0?'trash':'copy')+':'+i,kind:i%4===0?'trash':'copy',id:''+i,accountId:i%2?'a':'b',name:'文件'+i,state:'unknown',created:'2026-11-18T00:00:00Z',canCheck:i%4!==0}));
  function setRows(count){control.snapshot={rows:makeRows(count),total:count,limited:false}}
  await panel.load();assert.equal(panel.rows.value.length,0);assert.equal(calls.checks.length,0);
  setRows(120);await panel.load();assert.equal(panel.pages.value,3);panel.page.value=3;await nextTick();assert.equal(panel.visible.value.length,20);panel.page.value=1;await nextTick();panel.selectPage();assert.equal(panel.chosen.value.length,20);for(const r of panel.visible.value)panel.toggle(r.key,true);assert.equal(panel.selection.value.length,20);
@@ -31,7 +31,7 @@ try{
  await panel.run([panel.rows.value.find(r=>r.canCheck)]);
  assert.equal(panel.results.value.length,1);
  assert.equal(panel.previousResults?.value?.some(r=>r.name===previous.name&&r.state==='confirmed'),true);
- panel.selectPage();panel.kind.value='relay';await nextTick();assert.equal(panel.selection.value.length,0);assert.equal(panel.filtered.value.every(r=>r.kind==='relay'),true);panel.selectPage();assert.equal(panel.chosen.value.length,0);const before=calls.checks.length;await panel.run([panel.filtered.value[0]]);assert.equal(calls.checks.length,before,'relay check submitted');panel.open(panel.filtered.value[0]);assert.equal(events.at(-1)[0],'open');assert.equal(events.at(-1)[1],'relay');
+ panel.selectPage();panel.kind.value='trash';await nextTick();assert.equal(panel.selection.value.length,0);assert.equal(panel.filtered.value.every(r=>r.kind==='trash'),true);panel.selectPage();assert.equal(panel.chosen.value.length,0);const before=calls.checks.length;await panel.run([panel.filtered.value[0]]);assert.equal(calls.checks.length,before,'non-actionable check submitted');panel.open(panel.filtered.value[0]);assert.equal(events.at(-1)[0],'open');assert.equal(events.at(-1)[1],'trash');
  panel.kind.value='';panel.query.value='文件119';await nextTick();assert.equal(panel.filtered.value.length,1);panel.query.value='';panel.eligibleOnly.value=true;await nextTick();assert.equal(panel.filtered.value.every(r=>r.canCheck),true);panel.eligibleOnly.value=false;await nextTick();
  const routed=panel.rows.value[0];panel.open(routed);assert.deepEqual(events.at(-1),['open',routed.kind,routed.accountId,routed.id]);
  const legacy={...makeRows(2)[1],key:'restore:legacy',kind:'restore',id:'legacy'};
@@ -43,5 +43,5 @@ try{
  control.readHold=new Promise(resolve=>release=resolve);const stale=panel.load();control.snapshot={rows:makeRows(3),total:3,limited:false};props.refreshKey='new-source';await nextTick();release();await stale;assert.equal(panel.total.value,3,'late local snapshot replaced new source');assert.equal(panel.results.value.length,0);assert.equal(panel.previousResults.value.length,0);
  control.readFail=true;await panel.load();assert.match(panel.error.value,/读取本机回执失败/);control.readFail=false;
  setRows(3);await panel.load();control.outcome='unknown';control.hold=new Promise(resolve=>release=resolve);const late=panel.run([panel.rows.value[1]]);const count=calls.checks.length;for(const fn of cleanup)fn();release();control.hold=null;await late;assert.equal(calls.checks.length,count);assert.equal(events.at(-1)[1],false);
- console.log('Pending review checks passed: local-only refresh, null/limited snapshots, filters/pages, 20-item selection, blocked/duplicate guards, stop/error partial results, unknown retention, confirmed refresh, relay exclusion, module routing, source invalidation and unmount protection.');
+ console.log('Pending review checks passed: local-only refresh, null/limited snapshots, filters/pages, 20-item selection, blocked/duplicate guards, stop/error partial results, unknown retention, confirmed refresh, non-actionable kind filtering, module routing, source invalidation and unmount protection.');
 }finally{const absolute=path.resolve(temp),base=path.resolve(os.tmpdir());if(path.dirname(absolute)!==base||!path.basename(absolute).startsWith('multipan-pending-review-'))throw Error('Refusing cleanup outside owned test directory');await fs.rm(absolute,{recursive:true,force:true})}

@@ -20,7 +20,7 @@ type guangyaCopyProof struct {
 
 func validGuangyaCopyInput(row MoveBatchEntry) bool {
 	in := row.Input
-	return in.AccountID != "" && relayName(in.Name) &&
+	return in.AccountID != "" && validEntryName(in.Name) &&
 		validQuarkFolder(in.ParentID) && in.ParentID != "0" &&
 		validQuarkFolder(in.DestinationID) && in.DestinationID != "0" &&
 		validGuangyaCopyFileID(in.EntryID) &&
@@ -45,7 +45,7 @@ func validSavedGuangyaCopy(d diskCopy) bool {
 	if !d.Submitted {
 		return p == nil
 	}
-	if p == nil || !validRelayGuangyaVersion("sha256:"+p.SHA256) {
+	if p == nil || !validSHA256Version("sha256:"+p.SHA256) {
 		return false
 	}
 	if d.Input.Folder {
@@ -72,7 +72,7 @@ func guangyaEmptyDirectCopy(d diskCopy) bool {
 
 func readGuangyaCopySource(ctx context.Context, client *http.Client, a Account, d diskCopy) (CloudEntry, error) {
 	in := d.Input.Input
-	page, err := relayGuangyaPage(ctx, client, a, in.ParentID)
+	page, err := guangyaDirectoryPage(ctx, client, a, in.ParentID)
 	if err != nil {
 		return CloudEntry{}, err
 	}
@@ -150,7 +150,7 @@ func startGuangyaCopy(ctx context.Context, client *http.Client, a Account, d dis
 	if err != nil {
 		return CloudEntry{}, err
 	}
-	before, err := relayGuangyaPage(ctx, client, a, in.DestinationID)
+	before, err := guangyaDirectoryPage(ctx, client, a, in.DestinationID)
 	if err != nil {
 		return CloudEntry{}, err
 	}
@@ -239,7 +239,7 @@ func startGuangyaCopy(ctx context.Context, client *http.Client, a Account, d dis
 }
 
 func locateGuangyaCopyFolder(ctx context.Context, client *http.Client, a Account, d diskCopy) (CloudEntry, error) {
-	parent, err := relayGuangyaPage(ctx, client, a, d.Input.Input.DestinationID)
+	parent, err := guangyaDirectoryPage(ctx, client, a, d.Input.Input.DestinationID)
 	if err != nil {
 		return CloudEntry{}, err
 	}
@@ -264,7 +264,7 @@ func readGuangyaCopyFolder(ctx context.Context, client *http.Client, a Account, 
 	if err != nil {
 		return FilePage{}, err
 	}
-	return relayGuangyaPage(ctx, client, a, folder.ID)
+	return guangyaDirectoryPage(ctx, client, a, folder.ID)
 }
 
 func checkGuangyaCopy(ctx context.Context, client *http.Client, a Account, d diskCopy) (CloudEntry, error) {
@@ -330,7 +330,7 @@ func checkGuangyaCopy(ctx context.Context, client *http.Client, a Account, d dis
 
 func checkGuangyaDirectFileCopy(ctx context.Context, client *http.Client, a Account, d diskCopy) (CloudEntry, error) {
 	in := d.Input.Input
-	page, err := relayGuangyaPage(ctx, client, a, in.DestinationID)
+	page, err := guangyaDirectoryPage(ctx, client, a, in.DestinationID)
 	if err != nil {
 		return CloudEntry{}, err
 	}

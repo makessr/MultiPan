@@ -392,10 +392,24 @@ func validateShare(a Account, in ShareInput) error {
 		}
 		return nil
 	}
+	if a.Kind == "ctweb" {
+		// CTFile generates the passcode itself and has no expiry setting, so a
+		// request may only create one target and carries no access options.
+		if !ctWebEndpointAccepted(a) || !validCtWebFolder(in.ParentID) || !validCtWebEntryID(in.EntryID) || in.Action != "create" {
+			return fmt.Errorf("诚通分享目标或操作无效（目录 %q，项目 %q）", in.ParentID, in.EntryID)
+		}
+		if in.Days != 0 || in.Password != "" || in.ClearPassword || len(in.Targets) != 0 {
+			return errors.New("诚通分享由网盘生成随机提取码，不支持设置有效期或提取码")
+		}
+		return nil
+	}
 	return errors.New("此网盘尚未接入分享；WebDAV地址不等于公开分享链接")
 }
 
 func shareURL(kind, raw string) (string, error) {
+	if kind == "ctweb" {
+		return ctfileShareURL(raw)
+	}
 	u, err := safePublicDownloadURL(raw, nil)
 	if err != nil || u.RawQuery != "" || u.Port() != "" {
 		return "", errors.New("网盘返回的分享链接格式无效")
@@ -773,6 +787,8 @@ func (m *Manager) runShare(ctx context.Context, a Account, op *shareOperation, c
 		result = shareBaidu(ctx, client, a, op, checkOnly)
 	} else if a.Kind == "guangya" {
 		result = shareGuangya(ctx, client, a, op, checkOnly)
+	} else if a.Kind == "ctweb" {
+		result = shareCtweb(ctx, client, a, op, checkOnly)
 	} else {
 		result = shareQuark(ctx, client, a, op, checkOnly)
 	}

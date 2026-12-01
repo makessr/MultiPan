@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {trapDialogFocus} from './dialogFocus'
 import {fileShortcut} from './fileShortcuts'
-import {snapshotMaxFile,snapshotMaxBatch} from './relayLimits'
 import {filterResults,resultCounts,type ResultFilter} from './downloadResults'
 import {uploadSourceKey} from './uploadTasks'
 import {BrowseHistory} from './browseHistory'
@@ -20,14 +19,14 @@ import {useUploadReview} from './useUploadReview'
 import AppIcon from './AppIcon.vue'
 import ShareDialog from './ShareDialog.vue'
 import BatchShareDialog from './BatchShareDialog.vue'
-import type {Account,CloudFolder,CloudEntry,FilePage,BatchDownloadItem,BatchDownloadResult,DownloadResult,DownloadInput,File as SourceFile,RestoredFileForMove,RelayInput,MoveFileInput,CopyDestinationLocation,ShareRecreation,ShareSourceLocation} from '../bindings/multipan/internal/transfer/models'
+import type {Account,CloudFolder,CloudEntry,FilePage,BatchDownloadItem,BatchDownloadResult,DownloadResult,DownloadInput,File as SourceFile,RestoredFileForMove,MoveFileInput,CopyDestinationLocation,ShareRecreation,ShareSourceLocation} from '../bindings/multipan/internal/transfer/models'
 const props=defineProps<{accounts:Account[];accountId:string;blocked?:boolean;view?:'files'|'downloads';refreshKey?:number;locationRequest?:{accountId:string;id:string;breadcrumbs?:CloudFolder[];nonce:number;moveFile?:RestoredFileForMove;shareSource?:ShareSourceLocation;recreateShare?:boolean}|null}>()
-const emit=defineEmits<{account:[id:string];saved:[id:string,folder:string,path:string];renamed:[id:string];queued:[];add:[];edit:[id:string,relogin:boolean];mutation:[active:boolean];downloads:[];uploads:[];viewFiles:[];shareReceipt:[kind:'share',accountId:string,receiptId:string];downloadStatus:[active:boolean,count:number];relayCopy:[inputs:RelayInput[],directory:boolean]}>()
+const emit=defineEmits<{account:[id:string];saved:[id:string,folder:string,path:string];renamed:[id:string];queued:[];add:[];edit:[id:string,relogin:boolean];mutation:[active:boolean];downloads:[];uploads:[];viewFiles:[];shareReceipt:[kind:'share',accountId:string,receiptId:string];downloadStatus:[active:boolean,count:number]}>()
 function editCurrentAccount(relogin=false){if(!canNavigate.value||!account.value)return;closeContext();clearDrag();emit('edit',account.value.id,relogin&&canWebLogin.value)}
 const canWebLogin=computed(()=>['lanzou','quark','pan123','baidu','guangya','ctweb'].includes(account.value?.kind??''))
 const account=computed(()=>props.accounts.find(a=>a.id===props.accountId)??props.accounts[0])
 function cloudName(kind:string){return ({lanzou:'蓝奏云',quark:'夸克网盘',pan123:'123 云盘',baidu:'百度网盘',ctdav:'诚通网盘',ctfile:'诚通 OpenAPI',ctweb:'诚通网盘（网页版）',guangya:'光鸭云盘',webdav:'WebDAV'} as Record<string,string>)[kind]??kind}
-const canShare=computed(()=>['lanzou','quark','pan123','baidu','guangya'].includes(account.value?.kind??''))
+const canShare=computed(()=>['lanzou','quark','pan123','baidu','guangya','ctweb'].includes(account.value?.kind??''))
 const shareTarget=ref<{accountId:string;parentId:string;kind:string;entry:CloudEntry;group?:CloudEntry[];recreation?:ShareRecreation}|null>(null)
 function openShare(entry:CloudEntry,recreation?:ShareRecreation,group?:CloudEntry[]){
  const a=account.value,p=page.value
@@ -83,7 +82,7 @@ const moveTargets=ref<CloudEntry[]>([]),moving=ref(false),moveError=ref('')
 let restoredMoveReceipt=''
 const fileOperation=ref<'move'|'copy'>('move')
 const copyHistoryVersion=ref(0),copyHistoryBusy=ref(false)
-const canCopy=computed(()=>['baidu','webdav','ctdav','pan123','guangya','quark','lanzou'].includes(account.value?.kind??''))
+const canCopy=computed(()=>['baidu','webdav','ctdav','pan123','guangya','lanzou'].includes(account.value?.kind??''))
 const canTrash=computed(()=>['baidu','pan123','lanzou','quark'].includes(account.value?.kind??''))
 function canTrashEntries(group:CloudEntry[]){return canTrash.value&&group.length>0&&group.length<=50}
 const trashTarget=ref<{accountId:string;parentId:string;entry:CloudEntry}[]|null>(null),trashHistoryVersion=ref(0),trashHistoryBusy=ref(false)
@@ -100,21 +99,10 @@ function closeDelete(){deleteTarget.value=null;deleteBusy.value=false;deleteErro
 function contextDelete(){const entry=contextState.value?.entry,group=contextShareGroup.value;closeContext();if(entry)openDelete(group?selectedShareEntries.value:[entry])}
 async function confirmDelete(){const a=account.value,p=page.value,targets=deleteTarget.value;if(!a||!p||!targets||!targets.length||deleteBusy.value)return;deleteBusy.value=true;deleteError.value='';try{for(const entry of targets)await api.DeleteCloudEntry({accountId:a.id,parentId:p.currentId,entryId:entry.id,name:entry.name,folder:entry.folder});notice.value='已删除 '+targets.length+' 项';deleteTarget.value=null;selectedIds.value=[];selectedFolderIds.value=[];await load(p.currentId,p.breadcrumbs??undefined)}catch(e){deleteError.value=message(e)}finally{deleteBusy.value=false;emit('mutation',false)}}
 const guangyaNativeCopyMaxFile=2*1024**3
-function snapshotCopyAllows(entries:CloudEntry[]){
- return entries.length>0&&entries.length<=20&&entries.every(entry=>!entry.folder&&entry.size!=null&&entry.size>0&&entry.size<=snapshotMaxFile)&&
-  entries.reduce((total,entry)=>total+(entry.size??0),0)<=snapshotMaxBatch
-}
 function copyAllows(entries:CloudEntry[]){
  if(!canCopy.value||!entries.length||entries.length>50)return false
  if(account.value?.kind==='lanzou')return entries.length<=20
- if(account.value?.kind==='quark'){
-  if(entries.some(entry=>entry.folder))return entries.length===1
-  return snapshotCopyAllows(entries)
- }
- if(account.value?.kind==='guangya'){
-  if(snapshotCopyAllows(entries))return true
-  return entries.every(entry=>entry.folder||entry.size!=null&&entry.size>=0&&entry.size<=guangyaNativeCopyMaxFile)
- }
+ if(account.value?.kind==='guangya')return entries.every(entry=>entry.folder||entry.size!=null&&entry.size>=0&&entry.size<=guangyaNativeCopyMaxFile)
  return true
 }
 const canCopySelection=computed(()=>copyAllows(selectedShareEntries.value))
@@ -418,18 +406,8 @@ async function move(destinationId:string,destinationPath:string,destinationTrail
  if(!a||!p||!targets.length||targets.length>50||!copying&&targets.some(f=>f.folder&&!canMoveFolders.value)||saving.value||busy.value||props.blocked||destinationId===p.currentId)return
  if(copying&&!copyAllows(targets))return
  const guangyaOversize=copying&&a.kind==='guangya'&&targets.some(entry=>!entry.folder&&(entry.size??0)>guangyaNativeCopyMaxFile)
- const guangyaRelay=guangyaOversize&&directCopy
- if(guangyaOversize&&!guangyaRelay){
-  notice.value='超过 2 GiB 的光鸭文件请选择「经中转复制到此目录」。'
-  return
- }
- if(copying&&a.kind==='quark'||guangyaRelay){
-  const directory=targets[0].folder
-  if(!guangyaRelay&&directCopy||directory&&(destinationId===targets[0].id||destinationTrail?.some(folder=>folder.id===targets[0].id)))return
-  copyRetry.value=null
-  moveTargets.value=[]
-  emit('relayCopy',targets.map(target=>({sourceAccountId:a.id,targetAccountId:a.id,parentId:p.currentId,
-   destinationId,entryId:target.id,name:target.name,size:directory?0:target.size!})),directory)
+ if(guangyaOversize){
+  notice.value='超过 2 GiB 的光鸭文件暂不支持盘内复制。'
   return
  }
  const crumbs=p.breadcrumbs??undefined
@@ -437,7 +415,7 @@ async function move(destinationId:string,destinationPath:string,destinationTrail
  const native123Copy=copying&&a.kind==='pan123'
  const nativeGuangyaCopy=copying&&a.kind==='guangya'
  const nativeLanzouCopy=copying&&a.kind==='lanzou'
- const directGuangyaCopy=directCopy&&nativeGuangyaCopy&&!guangyaRelay
+ const directGuangyaCopy=directCopy&&nativeGuangyaCopy
  if(directCopy&&!native123Copy&&!directGuangyaCopy)return
  if(directCopy&&targets.some(target=>target.folder&&(target.id===destinationId||trail.some(folder=>folder.id===target.id))))return
  const restoreReceipt=copying?'':restoredMoveReceipt
@@ -582,9 +560,9 @@ onUnmounted(()=>{if(typeof document!=='undefined'){document.removeEventListener(
   <details v-if="account&&(canTrash||canCopy)" class="operation-details file-histories">
    <summary>文件操作记录</summary>
    <TrashHistory v-if="canTrash&&account" :account-id="account.id" :refresh-key="accountScope+String(props.refreshKey??'')+String(trashHistoryVersion)" :blocked="saving||busy||!!trashTarget||props.blocked" @mutation="trashHistoryBusy=$event;emit('mutation',$event)"/>
-   <CopyHistory v-if="canCopy&&account&&account.kind!=='quark'" :account-id="account.id" :refresh-key="accountScope+String(props.refreshKey??'')+String(copyHistoryVersion)" :blocked="saving||busy||props.blocked" @open="openCopyDestination" @mutation="copyHistoryBusy=$event;emit('mutation',$event)"/>
+   <CopyHistory v-if="canCopy&&account" :account-id="account.id" :refresh-key="accountScope+String(props.refreshKey??'')+String(copyHistoryVersion)" :blocked="saving||busy||props.blocked" @open="openCopyDestination" @mutation="copyHistoryBusy=$event;emit('mutation',$event)"/>
   </details>
-  <FolderPicker v-if="moveTargets.length&&account&&page" :account-id="account.id" :account-name="cloudName(account.kind)" :kind="account.kind" :initial-folder="page.currentId" :initial-breadcrumbs="page.breadcrumbs??[]" :purpose="fileOperation" :source-names="moveTargets.map(f=>f.name)" :forbidden-roots="moveTargets.filter(f=>f.folder).map(f=>f.id)" :source-name="moveTargets.length===1?moveTargets[0].name:moveTargets.length+' 个项目（含 '+moveTargets.filter(f=>f.folder).length+' 个文件夹）'" :direct-copy="fileOperation==='copy'&&(account.kind==='pan123'||account.kind==='guangya')" :snapshot-copy="fileOperation==='copy'&&account.kind==='guangya'&&moveTargets.some(target=>!target.folder&&(target.size??0)>guangyaNativeCopyMaxFile)" :snapshot-only="fileOperation==='copy'&&account.kind==='guangya'&&moveTargets.some(target=>!target.folder&&(target.size??0)>guangyaNativeCopyMaxFile)" @close="moveTargets=[]" @selected="move"/>
+  <FolderPicker v-if="moveTargets.length&&account&&page" :account-id="account.id" :account-name="cloudName(account.kind)" :kind="account.kind" :initial-folder="page.currentId" :initial-breadcrumbs="page.breadcrumbs??[]" :purpose="fileOperation" :source-names="moveTargets.map(f=>f.name)" :forbidden-roots="moveTargets.filter(f=>f.folder).map(f=>f.id)" :source-name="moveTargets.length===1?moveTargets[0].name:moveTargets.length+' 个项目（含 '+moveTargets.filter(f=>f.folder).length+' 个文件夹）'" :direct-copy="fileOperation==='copy'&&(account.kind==='pan123'||account.kind==='guangya')"  @close="moveTargets=[]" @selected="move"/>
 
 </div>
 </template>

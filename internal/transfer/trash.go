@@ -95,7 +95,7 @@ func validTrashSource(s trashSource) bool {
 			valid123Folder(in.Entry.ID) && in.Entry.ID != "0" &&
 			(!in.Entry.Folder || in.Entry.ID != in.ParentID) &&
 			validLanzouTrashParent(in.ParentID) &&
-			relayName(in.Entry.Name) && e == lanzouTrashEntry(in.ParentID, in.Entry)
+			validEntryName(in.Entry.Name) && e == lanzouTrashEntry(in.ParentID, in.Entry)
 	}
 	kind := "file"
 	if in.Entry.Folder {

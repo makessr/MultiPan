@@ -422,52 +422,6 @@ export interface RecycleRestoreResult {
     "canMoveFolder"?: boolean;
 }
 
-export interface RelayInput {
-    "sourceAccountId": string;
-    "parentId": string;
-    "entryId": string;
-    "name": string;
-    "size": number;
-    "targetAccountId": string;
-    "destinationId": string;
-}
-
-export interface RelayJob {
-    "folder": boolean;
-    "id": string;
-    "sourceAccountId": string;
-    "targetAccountId": string;
-    "sourceName": string;
-    "targetName": string;
-    "sourceKind"?: string;
-    "targetKind"?: string;
-    "sourcePath"?: string;
-    "name": string;
-    "destination": string;
-    "state": string;
-    "phase": string;
-    "message": string;
-    "size": number;
-    "progress": number;
-    "cacheBytes": number;
-    "sha256": string;
-    "created": string;
-    "canResume": boolean;
-    "canCheck": boolean;
-    "canClear": boolean;
-    "canMove": boolean;
-    "moveFileIds"?: string[] | null;
-    "canCheckMove": boolean;
-}
-
-export interface RelayPreflight {
-    "currentFile": string;
-    "files": number;
-    "completed": number;
-    "readBytes": number;
-    "totalBytes": number;
-}
-
 export interface RenameInput {
     "accountId": string;
     "parentId": string;

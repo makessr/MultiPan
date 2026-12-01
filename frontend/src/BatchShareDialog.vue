@@ -16,8 +16,8 @@ const rows=ref<Row[]>([]),busy=ref(false),attempted=ref(false),stop=ref(false),e
 const preflighting=ref(false)
 const processing=computed(()=>preflighting.value||rows.value.some(r=>r.state==='running'))
 let disposed=false
-const supported=['lanzou','quark','pan123','baidu','guangya'].includes(props.kind)
-const valid=computed(()=>supported&&selected.value.length>0&&selected.value.length<=50&&(props.kind==='lanzou'||!protectedShare.value&&props.kind!=='baidu'||/^[A-Za-z0-9]{4}$/.test(password.value)))
+const supported=['lanzou','quark','pan123','baidu','guangya','ctweb'].includes(props.kind)
+const valid=computed(()=>supported&&selected.value.length>0&&selected.value.length<=50&&(props.kind==='lanzou'||props.kind==='ctweb'||!protectedShare.value&&props.kind!=='baidu'||/^[A-Za-z0-9]{4}$/.test(password.value)))
 const unresolved=computed(()=>rows.value.some(r=>r.state==='uncertain'||r.result?.state==='unknown'||r.result?.state==='working'))
 const remaining=computed(()=>rows.value.filter(r=>r.state==='queued').length)
 const ready=computed(()=>rows.value.filter(r=>r.result?.state==='ready'))
@@ -45,7 +45,7 @@ async function run(){
 async function submit(){
  if(busy.value||attempted.value||!valid.value||disposed)return
  attempted.value=true
- rows.value=items.filter(e=>selected.value.includes(key(e))).map(entry=>({entry,input:{accountId:props.accountId,parentId:props.parentId,entryId:entry.id,name:entry.name,folder:entry.folder,action:props.kind==='lanzou'?'get':'create',password:props.kind==='lanzou'?'':props.kind==='baidu'||protectedShare.value?password.value:'',days:props.kind==='lanzou'?0:days.value},state:'queued',result:null,error:''}))
+ rows.value=items.filter(e=>selected.value.includes(key(e))).map(entry=>({entry,input:{accountId:props.accountId,parentId:props.parentId,entryId:entry.id,name:entry.name,folder:entry.folder,action:props.kind==='lanzou'?'get':'create',password:props.kind==='lanzou'||props.kind==='ctweb'?'':props.kind==='baidu'||protectedShare.value?password.value:'',days:props.kind==='lanzou'||props.kind==='ctweb'?0:days.value},state:'queued',result:null,error:''}))
  if(combine.value&&canCombine&&rows.value.length>1){const first=rows.value[0]!;const count=rows.value.length;first.input.targets=rows.value.map(r=>({id:r.entry.id,name:r.entry.name,folder:r.entry.folder}));first.entry={...first.entry,name:first.entry.name+' 等'+count+'项（合并分享）'};rows.value=[first]}
  await run()
 }
@@ -68,7 +68,8 @@ onUnmounted(()=>{disposed=true;stop.value=true})
   <template v-if="!attempted"><div class="batch-share-selectionbar"><button class="secondary" @click="selectAll">选择当前显示项目（最多50项）</button><button class="text-button" @click="selected=[]">清空</button><strong class="batch-share-count">已选 {{selected.length}} 项</strong></div>
    <ul class="batch-share-items"><li v-for="entry in items" :key="key(entry)"><label><input type="checkbox" :checked="selected.includes(key(entry))" @change="toggle(entry,($event.target as HTMLInputElement).checked)"/><span>{{entry.folder?'文件夹':'文件'}} · {{entry.name}}</span></label></li></ul>
    <p v-if="kind==='lanzou'" class="preview-note">蓝奏云只读取现有分享，不批量修改提取码或有效期。</p>
-   <fieldset v-else :disabled="busy"><label v-if="canCombine">分享方式<select v-model="combine"><option :value="true">合并分享：生成一个链接</option><option :value="false">分别分享：每项一个链接</option></select></label><label class="share-switch"><input v-model="protectedShare" type="checkbox" :disabled="kind==='baidu'"/>使用提取码{{kind==='baidu'?'（必填）':''}}</label><label v-if="protectedShare">{{combine?'提取码':'统一提取码'}}<input v-model="password" maxlength="4" autocomplete="off" spellcheck="false"/><small>4位字母或数字</small></label><label>有效期<select v-model.number="days"><option :value="0">{{kind==='pan123'?'永久（至2099年）':'永久'}}</option><option :value="1">1天</option><option :value="7">7天</option><option v-if="kind!=='baidu'" :value="30">30天</option></select></label></fieldset>
+   <fieldset v-else-if="kind!=='ctweb'" :disabled="busy"><label v-if="canCombine">分享方式<select v-model="combine"><option :value="true">合并分享：生成一个链接</option><option :value="false">分别分享：每项一个链接</option></select></label><label class="share-switch"><input v-model="protectedShare" type="checkbox" :disabled="kind==='baidu'"/>使用提取码{{kind==='baidu'?'（必填）':''}}</label><label v-if="protectedShare">{{combine?'提取码':'统一提取码'}}<input v-model="password" maxlength="4" autocomplete="off" spellcheck="false"/><small>4位字母或数字</small></label><label>有效期<select v-model.number="days"><option :value="0">{{kind==='pan123'?'永久（至2099年）':'永久'}}</option><option :value="1">1天</option><option :value="7">7天</option><option v-if="kind!=='baidu'" :value="30">30天</option></select></label></fieldset>
+   <p v-else class="preview-note">诚通由网盘随机生成提取码，不支持设置有效期或提取码。</p>
    <div class="batch-share-footer"><strong>已选 {{selected.length}} 项</strong><button class="primary" :disabled="!valid||busy" @click="submit">{{kind==='lanzou'?'读取所选分享':combine?'创建一个分享链接':'分别创建分享链接'}}</button></div>
   </template>
   <template v-else><div class="batch-share-progress"><strong>已取得 {{ready.length}} 个链接 · 未开始 {{remaining}} 组</strong><button v-if="busy&&processing" class="secondary" :disabled="stop" @click="stop=true">{{stop?'正在停止…':'停止后续项目'}}</button><button v-else-if="remaining" class="primary" :disabled="busy||unresolved" @click="run">继续未开始项目</button></div>

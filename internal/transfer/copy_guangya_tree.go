@@ -29,7 +29,7 @@ func readGuangyaCopyTree(ctx context.Context, client *http.Client, a Account, ro
 		if depth > guangyaCopyTreeDepth {
 			return errors.New("光鸭复制目录超过 8 层")
 		}
-		page, err := readGuangyaRelayPage(ctx, client, a, id, true)
+		page, err := readGuangyaDirectoryPage(ctx, client, a, id, true)
 		if err != nil {
 			return err
 		}

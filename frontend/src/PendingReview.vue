@@ -17,7 +17,7 @@ function retainResults(){
  const keys=new Set(completed.map(result=>result.key))
  recentResults.value=[...completed,...recentResults.value.filter(result=>!keys.has(result.key))].slice(0,100)
 }
-const categories:Record<string,string>={session_renewal:'登录令牌更新',share:'创建或读取分享',share_settings:'分享设置',share_revoke:'撤销分享',copy:'盘内复制',trash:'移入回收站',restore:'回收站还原',purge:'永久删除',relay:'网盘中转'}
+const categories:Record<string,string>={session_renewal:'登录令牌更新',share:'创建或读取分享',share_settings:'分享设置',share_revoke:'撤销分享',copy:'盘内复制',trash:'移入回收站',restore:'回收站还原',purge:'永久删除'}
 let disposed=false,generation=0,reload=false
 const locked=computed(()=>busy.value||checking.value)
 function accountLabel(id:string){const a=props.accounts.find(a=>a.id===id);if(!a)return '原账号已移除';const same=props.accounts.filter(b=>b.kind===a.kind);const name=({lanzou:'蓝奏云',quark:'夸克',pan123:'123',baidu:'百度',guangya:'光鸭',ctfile:'诚通OpenAPI',ctdav:'诚通WebDAV',webdav:'WebDAV'} as Record<string,string>)[a.kind]??'网盘';return name+(same.length>1?' '+(same.findIndex(b=>b.id===id)+1):'')}
@@ -66,7 +66,7 @@ onUnmounted(()=>{disposed=true;generation++;stopRequested.value=true;emit('mutat
 <template>
 <section class="pending-review">
  <div class="heading"><h1>待核对中心</h1><button class="secondary" :disabled="locked||blocked" @click="load">刷新本机回执</button></div>
- <details class="operation-details"><summary>核对范围</summary><p>刷新读取本机回执。核对连接网盘读取原结果，每次最多 20 项，停止时保留已有结果。中转和登录令牌更新需回到原页面核对。</p></details>
+ <details class="operation-details"><summary>核对范围</summary><p>刷新读取本机回执。核对连接网盘读取原结果，每次最多 20 项，停止时保留已有结果。登录令牌更新需回到原页面核对。</p></details>
  <p v-if="error" class="banner error" role="alert">{{error}}</p><p v-if="limited" class="banner notice" role="status">共有 {{total}} 条待核对或处理中记录，此页仅展示最新2000条；更早记录请到原模块查看。筛选仅作用于已展示记录。</p>
  <div class="review-filters"><label>操作<select v-model="kind" :disabled="locked||blocked"><option value="">全部操作</option><option v-for="(name,id) in categories" :key="id" :value="id">{{name}}</option></select></label><label>账号<select v-model="account" :disabled="locked||blocked"><option value="">全部账号</option><option v-for="id in accountIDs" :key="id" :value="id">{{accountLabel(id)}}</option></select></label><label>查找<input v-model="query" type="search" placeholder="项目名称或网盘" :disabled="locked||blocked"/></label><label><input v-model="eligibleOnly" type="checkbox" :disabled="locked||blocked"/>仅显示此页可核对项</label></div>
  <p class="preview-note">本机共有 {{total}} 条待核对或处理中记录，当前筛选 {{filtered.length}} 条。{{loadedAt?'本次读取：'+loadedAt:''}}</p>

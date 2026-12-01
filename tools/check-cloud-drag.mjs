@@ -179,7 +179,6 @@ async function loadComponent(name){
   .replace(/from ['"]@wailsio\/runtime['"]/g,`from ${JSON.stringify(fileURL('events.mjs'))}`)
   .replace(/from ['"]\.\.\/bindings\/multipan\/internal\/desktop\/desktopservice['"]/g,`from ${JSON.stringify(fileURL('api.mjs'))}`)
   .replace(/from ['"]\.\/version['"]/g,`from ${JSON.stringify(fileURL("version.mjs"))}`)
-  .replace(/from ['"]\.\/relayLimits['"]/g,`from ${JSON.stringify(pathToFileURL(path.join(root,'src/relayLimits.ts')).href)}`)
   .replace(/from ['"]\.\/downloadMeter['"]/g,`from ${JSON.stringify(fileURL("downloadMeter.mjs"))}`)
   .replace(/from ['"]\.\/fileShortcuts['"]/g,`from ${JSON.stringify(fileURL("fileShortcuts.mjs"))}`)
   .replace(/from ['"]\.\/fileList['"]/g,`from ${JSON.stringify(fileURL("fileList.mjs"))}`)
@@ -869,30 +868,21 @@ const shortcutPage=state.page.value;state.handleFileKey(keyEvent('F5'));await se
   const folder={id:'tree',name:'Tree',folder:true},file={id:'original',name:'original.txt',folder:false,size:20};
   cloud.page.value={currentId:'source',entries:[folder,file]};
   cloud.error.value='';
+  assert.equal(cloud.canCopy.value,false);
   assert.equal(cloud.copyAllows([folder,file]),false);
-  assert.equal(cloud.copyAllows([{...file,size:0}]),false);
-  const maxFile=8*1024**3,large={...file,size:maxFile};
-  assert.equal(cloud.copyAllows([large,{...large,id:'second'}]),true);
-  assert.equal(cloud.copyAllows([{...file,size:maxFile+1}]),false);
-  assert.equal(cloud.copyAllows([large,{...large,id:'second'},{...file,id:'third',size:1}]),false);
-  cloud.openCopy(folder);
-  await cloud.move('nested','Tree / Nested',[folder,{id:'nested',name:'Nested'}]);
-  assert.equal(events.filter(e=>e[0]==='relayCopy').length,0);
-  await cloud.move('backup','备份');
-  assert.deepEqual(events.at(-1),['relayCopy',[{sourceAccountId:'quark-copy',targetAccountId:'quark-copy',parentId:'source',destinationId:'backup',entryId:'tree',name:'Tree',size:0}],true]);
   cloud.openCopy(file);
+  assert.equal(cloud.moveTargets.value.length,0);
   await cloud.move('backup','备份');
-  assert.deepEqual(events.at(-1),['relayCopy',[{sourceAccountId:'quark-copy',targetAccountId:'quark-copy',parentId:'source',destinationId:'backup',entryId:'original',name:'original.txt',size:20}],false]);
+  assert.equal(cloud.moveTargets.value.length,0);
  }
 
  {
   const props=reactive({accounts:[{id:'large-copy',kind:'guangya'}],accountId:'large-copy',blocked:false});
-  const relayEvents=[];
-  const browser=component.setup(props,{expose(){},emit(...args){relayEvents.push(args)}});
+  const browser=component.setup(props,{expose(){},emit(){}});
   await settle();
   const entry={id:'large-file',name:'归档.bin',folder:false,size:2*1024*1024*1024};
   assert.equal(browser.copyAllows([entry]),true);
-  assert.equal(browser.copyAllows([{...entry,size:entry.size+1}]),true);
+  assert.equal(browser.copyAllows([{...entry,size:entry.size+1}]),false);
   assert.equal(browser.copyAllows([{...entry,size:8*1024**3+1}]),false);
   assert.equal(browser.copyAllows([{...entry,size:null}]),false);
   const folder={id:'copy-folder',name:'资料',folder:true,size:null};
@@ -901,25 +891,19 @@ const shortcutPage=state.page.value;state.handleFileKey(keyEvent('F5'));await se
   assert.equal(browser.copyAllows([folder,{...entry,size:entry.size+1}]),false);
   browser.page.value={currentId:'root',breadcrumbs:[{id:'root',name:'根目录'}],entries:[entry]};
   browser.openCopy(entry);
-  await browser.move('root','根目录',undefined,true);
-  assert.equal(relayEvents.filter(event=>event[0]==='relayCopy').length,0);
   await browser.move('destination','目标',undefined,true);
   assert.equal(calls.guangyaDirectFiles?.length??0,1);
   assert.equal(calls.guangyaDirectFiles[0].input.entryId,entry.id);
   assert.equal(calls.guangyaDirectFiles[0].input.destinationId,'destination');
-  assert.equal(relayEvents.filter(event=>event[0]==='relayCopy').length,0);
   assert.match(browser.moveResults.value.at(-1).message,/SHA-256/);
   const larger={...entry,size:entry.size+1};
+  browser.moveTargets.value=[];
   browser.openCopy(larger);
-  const relayCount=relayEvents.filter(event=>event[0]==='relayCopy').length;
-  const nativeCount=calls.copies.length;
-  await browser.move('destination','目标');
-  assert.equal(calls.copies.length,nativeCount);
-  assert.equal(relayEvents.filter(event=>event[0]==='relayCopy').length,relayCount);
-  assert.equal(calls.guangyaDirectFiles.length,1);
+  assert.equal(browser.moveTargets.value.length,0);
+  const nativeCount=calls.copies.length,directCount=calls.guangyaDirectFiles.length;
   await browser.move('destination','目标',undefined,true);
-  assert.equal(relayEvents.at(-1)[1][0].size,larger.size);
-  assert.equal(calls.guangyaDirectFiles.length,1);
+  assert.equal(calls.copies.length,nativeCount);
+  assert.equal(calls.guangyaDirectFiles.length,directCount);
   browser.page.value={currentId:'root',breadcrumbs:[{id:'root',name:'根目录'}],entries:[folder]};
   browser.selectedFolderIds.value=[folder.id];
   browser.openSelectedCopy();

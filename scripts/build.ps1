@@ -48,8 +48,6 @@ node ./tools/check-cloud-drag.mjs
 if ($LASTEXITCODE -ne 0) { throw 'Cloud drag component checks failed' }
 node ./tools/check-recycle-empty.mjs
 if ($LASTEXITCODE -ne 0) { throw 'Recycle empty component checks failed' }
-node ./tools/check-relay-ui.mjs
-if ($LASTEXITCODE -ne 0) { throw 'Relay component checks failed' }
 node ./tools/check-account-health.mjs
 if ($LASTEXITCODE -ne 0) { throw 'Account health checks failed' }
 node ./tools/check-batch-share-revoke.mjs

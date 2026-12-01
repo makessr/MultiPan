@@ -30,7 +30,7 @@ func validSavedPan123DirectCopy(d diskCopy) bool {
 	if !d.Submitted {
 		return p == nil
 	}
-	if p == nil || p.FolderID != "" || p.TaskID != "" || p.Immediate || !validRelayVersion("pan123", p.MD5) {
+	if p == nil || p.FolderID != "" || p.TaskID != "" || p.Immediate || !validContentVersion("pan123", p.MD5) {
 		return false
 	}
 	if p.FileID == "" {
@@ -53,7 +53,7 @@ func startPan123DirectCopy(ctx context.Context, client *http.Client, a Account, 
 	if err != nil {
 		return CloudEntry{}, err
 	}
-	before, err := relayDirectoryPage(ctx, client, a, in.DestinationID)
+	before, err := strictDirectoryPage(ctx, client, a, in.DestinationID)
 	if err != nil {
 		return CloudEntry{}, err
 	}
@@ -107,7 +107,7 @@ func checkPan123DirectCopy(ctx context.Context, client *http.Client, a Account, 
 	if err != nil || *source.Size != *d.Source.Size || source.revision != d.Pan123.MD5 {
 		return CloudEntry{}, errors.New("123 源文件大小或 MD5 已变化")
 	}
-	page, err := relayDirectoryPage(ctx, client, a, in.DestinationID)
+	page, err := strictDirectoryPage(ctx, client, a, in.DestinationID)
 	if err != nil {
 		return CloudEntry{}, err
 	}

@@ -245,7 +245,7 @@ func readLanzouFiles(ctx context.Context, client *http.Client, a Account, parent
 				continue
 			}
 			name := html.UnescapeString(f.Name)
-			if strict && (!valid123Folder(id) || id == "0" || !relayName(name)) {
+			if strict && (!valid123Folder(id) || id == "0" || !validEntryName(name)) {
 				return nil, errors.New("蓝奏文件列表包含无效条目")
 			}
 			seen[id] = true

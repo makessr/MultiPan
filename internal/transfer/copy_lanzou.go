@@ -48,7 +48,7 @@ type lanzouCopyProof struct {
 
 func validLanzouCopyInput(row MoveBatchEntry) bool {
 	in := row.Input
-	return in.AccountID != "" && relayName(in.Name) && validFolderID(in.ParentID) &&
+	return in.AccountID != "" && validEntryName(in.Name) && validFolderID(in.ParentID) &&
 		validFolderID(in.DestinationID) && validFolderID(in.EntryID) && in.EntryID != "-1" &&
 		in.EntryID != in.ParentID && in.EntryID != in.DestinationID && in.ParentID != in.DestinationID
 }
@@ -62,7 +62,7 @@ func validSavedLanzouCopy(d diskCopy) bool {
 	if !d.Submitted {
 		return p == nil
 	}
-	if p == nil || !validRelayGuangyaVersion("sha256:"+p.SHA256) || !validCopyManifest(d) {
+	if p == nil || !validSHA256Version("sha256:"+p.SHA256) || !validCopyManifest(d) {
 		return false
 	}
 	if d.Input.Folder && !validLanzouFolderManifest(d.Manifest, d.Source.ID) ||
@@ -218,7 +218,7 @@ func checkLanzouCopy(ctx context.Context, client *http.Client, a Account, d disk
 		if err != nil {
 			return CloudEntry{}, err
 		}
-		digest, err := relayHash(ctx, resp.Body, *d.Source.Size, nil)
+		digest, err := hashContent(ctx, resp.Body, *d.Source.Size, nil)
 		resp.Body.Close()
 		if err != nil || *row.Size != *d.Source.Size || digest != d.Lanzou.SHA256 {
 			return CloudEntry{}, errors.New("蓝奏源文件或副本的完整内容无法核对")

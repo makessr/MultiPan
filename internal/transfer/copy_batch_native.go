@@ -19,9 +19,9 @@ func (m *Manager) validateNativeCopyBatch(ctx context.Context, client *http.Clie
 	if len(rows) < 1 || len(rows) > limit {
 		return fmt.Errorf("批量复制请选择 1 至 %d 个项目", limit)
 	}
-	endpoint, validInput, list := Pan123API, validPan123CopyInput, relayDirectoryPage
+	endpoint, validInput, list := Pan123API, validPan123CopyInput, strictDirectoryPage
 	if kind == "guangya" {
-		endpoint, validInput, list = GuangyaAPI, validGuangyaCopyInput, relayGuangyaPage
+		endpoint, validInput, list = GuangyaAPI, validGuangyaCopyInput, guangyaDirectoryPage
 	} else if kind == "lanzou" {
 		endpoint, validInput = "https://up.woozooo.com", validLanzouCopyInput
 	}

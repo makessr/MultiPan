@@ -240,7 +240,7 @@ func (u *HTTPUploader) guangyaUpload(ctx context.Context, a Account, f File, fol
 	}
 	var existingIDs map[string]bool
 	if recordID != nil {
-		existingIDs, e = readRelayNativeTargetIDs(ctx, u.Client, a, folder, f.Name)
+		existingIDs, e = readTargetEntryIDs(ctx, u.Client, a, folder, f.Name)
 		if e != nil {
 			return e
 		}

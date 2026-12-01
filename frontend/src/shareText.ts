@@ -28,7 +28,7 @@ export function shareText(result:{state:string;name:string;url:string;password:s
  if(result.state!=='ready'||!result.url.startsWith('https://'))return ''
  const link=shareLink(result,autoFill)
  if(linkOnly)return link
- const expiry=result.expiry?('当前有效期 · '+result.expiry):['quark','pan123','baidu','guangya'].includes(result.kind)?'申请有效期：'+(result.days===0?(result.kind==='pan123'?'永久（至2099年）':'永久'):result.days+'天'):'有效期：沿用网盘现有设置'
+ const expiry=result.expiry?('当前有效期 · '+result.expiry):result.kind==='ctweb'?'有效期：诚通网页未提供设置项':['quark','pan123','baidu','guangya'].includes(result.kind)?'申请有效期：'+(result.days===0?(result.kind==='pan123'?'永久（至2099年）':'永久'):result.days+'天'):'有效期：沿用网盘现有设置'
  return ['文件：'+result.name,'链接：'+link,...(result.password?['提取码：'+result.password]:[]),expiry].join('\n')
 }
 export function managedShareText(result:{name:string;url:string;password:string;expiry:string},kind:string,linkOnly=false,autoFill=true){

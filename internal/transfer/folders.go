@@ -106,7 +106,7 @@ func listLanzouFolders(ctx context.Context, client *http.Client, a Account, pare
 			continue
 		}
 		name := html.UnescapeString(f.Name)
-		if strict && (!valid123Folder(id) || id == "0" || !relayName(name)) {
+		if strict && (!valid123Folder(id) || id == "0" || !validEntryName(name)) {
 			return page, errors.New("蓝奏子文件夹标识无法核对")
 		}
 		seen[id] = true
@@ -119,7 +119,7 @@ func listLanzouFolders(ctx context.Context, client *http.Client, a Account, pare
 	if len(result.Info) > 0 && string(result.Info) != "null" && json.Unmarshal(result.Info, &crumbs) == nil {
 		for _, c := range crumbs {
 			id, e := folderID(c.ID)
-			if strict && (e != nil || id != "-1" && (!valid123Folder(id) || id == "0" || !relayName(html.UnescapeString(c.Name)))) {
+			if strict && (e != nil || id != "-1" && (!valid123Folder(id) || id == "0" || !validEntryName(html.UnescapeString(c.Name)))) {
 				return page, errors.New("蓝奏目录路径无法核对")
 			}
 			if e == nil && id != "-1" {

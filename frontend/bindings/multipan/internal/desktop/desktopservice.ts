@@ -69,14 +69,6 @@ export function CheckCloudRecycleRestore(id: string): $CancellablePromise<transf
     return $Call.ByID(2064164253, id);
 }
 
-export function CheckCloudRelay(id: string): $CancellablePromise<void> {
-    return $Call.ByID(419864861, id);
-}
-
-export function CheckCloudRelayMove(id: string): $CancellablePromise<void> {
-    return $Call.ByID(347569612, id);
-}
-
 export function CheckCloudShare(id: string): $CancellablePromise<transfer$0.ShareResult> {
     return $Call.ByID(2816989863, id);
 }
@@ -117,10 +109,6 @@ export function ClearCloudRecycleRestores(accountID: string): $CancellablePromis
     return $Call.ByID(4076086571, accountID);
 }
 
-export function ClearCloudRelay(id: string): $CancellablePromise<void> {
-    return $Call.ByID(2976439212, id);
-}
-
 export function ClearCloudShareHistory(): $CancellablePromise<number> {
     return $Call.ByID(1562489342);
 }
@@ -159,14 +147,6 @@ export function CloudRecyclePurgeHistory(accountID: string): $CancellablePromise
 
 export function CloudRecycleRestores(accountID: string): $CancellablePromise<transfer$0.RecycleRestoreResult[] | null> {
     return $Call.ByID(2636886928, accountID);
-}
-
-export function CloudRelayJobs(): $CancellablePromise<transfer$0.RelayJob[] | null> {
-    return $Call.ByID(339491151);
-}
-
-export function CloudRelayPreflight(): $CancellablePromise<transfer$0.RelayPreflight | null> {
-    return $Call.ByID(583455502);
 }
 
 export function CloudSearchStatus(id: string): $CancellablePromise<transfer$0.CloudSearchStatus> {
@@ -285,14 +265,6 @@ export function ListLanzouRecycleFolder(accountID: string, entryID: string, name
     return $Call.ByID(2925368375, accountID, entryID, name);
 }
 
-export function ListRelaySnapshotSourceFiles(accountID: string, parent: string): $CancellablePromise<transfer$0.FilePage> {
-    return $Call.ByID(4117176758, accountID, parent);
-}
-
-export function ListRelaySourceFiles(accountID: string, parent: string): $CancellablePromise<transfer$0.FilePage> {
-    return $Call.ByID(3658025962, accountID, parent);
-}
-
 export function LocateCloudCopyDestination(accountID: string, receiptID: string): $CancellablePromise<transfer$0.CopyDestinationLocation> {
     return $Call.ByID(435943011, accountID, receiptID);
 }
@@ -369,14 +341,6 @@ export function MoveCloudFolder($in: transfer$0.MoveFileInput): $CancellableProm
     return $Call.ByID(1088430173, $in);
 }
 
-export function MoveCloudRelay(id: string, confirmation: string): $CancellablePromise<void> {
-    return $Call.ByID(1051327810, id, confirmation);
-}
-
-export function MoveCloudRelays(ids: string[] | null, folderID: string, confirmation: string): $CancellablePromise<void> {
-    return $Call.ByID(3600389155, ids, folderID, confirmation);
-}
-
 export function MoveConfirmedRestoredFile(accountID: string, receiptID: string, destination: string): $CancellablePromise<void> {
     return $Call.ByID(2180887265, accountID, receiptID, destination);
 }
@@ -418,10 +382,6 @@ export function OpenQueuedDownloadFolder(id: string): $CancellablePromise<void> 
  */
 export function OpenUploadFolder(taskID: string): $CancellablePromise<void> {
     return $Call.ByID(3775754604, taskID);
-}
-
-export function PauseCloudRelays(): $CancellablePromise<void> {
-    return $Call.ByID(2391168012);
 }
 
 export function PendingReview(): $CancellablePromise<transfer$0.PendingReviewSnapshot> {
@@ -480,22 +440,6 @@ export function QueueCloudFolder($in: transfer$0.DownloadInput): $CancellablePro
     return $Call.ByID(669487281, $in);
 }
 
-export function QueueCloudRelayDirectory(input: transfer$0.RelayInput): $CancellablePromise<number> {
-    return $Call.ByID(3897190973, input);
-}
-
-export function QueueCloudRelaySnapshotDirectory(input: transfer$0.RelayInput): $CancellablePromise<number> {
-    return $Call.ByID(725713769, input);
-}
-
-export function QueueCloudRelaySnapshots(inputs: transfer$0.RelayInput[] | null): $CancellablePromise<number> {
-    return $Call.ByID(2688815067, inputs);
-}
-
-export function QueueCloudRelays(inputs: transfer$0.RelayInput[] | null): $CancellablePromise<number> {
-    return $Call.ByID(1095559199, inputs);
-}
-
 export function ReadLanzouDirectoryShare(accountID: string, parentID: string, entryID: string, name: string, folder: boolean): $CancellablePromise<transfer$0.ManagedShareLink> {
     return $Call.ByID(111393884, accountID, parentID, entryID, name, folder);
 }
@@ -550,10 +494,6 @@ export function RestoreCloudRecycle(handle: string): $CancellablePromise<transfe
 
 export function RestoreCloudRecycleTo(handle: string, trail: transfer$0.CloudFolder[] | null): $CancellablePromise<transfer$0.RecycleRestoreResult> {
     return $Call.ByID(4193861954, handle, trail);
-}
-
-export function ResumeCloudRelay(id: string): $CancellablePromise<void> {
-    return $Call.ByID(3328265796, id);
 }
 
 export function Retry(id: string): $CancellablePromise<void> {
