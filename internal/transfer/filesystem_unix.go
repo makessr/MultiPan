@@ -49,24 +49,6 @@ func canRecordUploadFingerprint(ctx context.Context, file *os.File, source File,
 	return err == nil && n == source.Size && unchanged(file, source) == nil && hex.EncodeToString(sum.Sum(nil)) == expected
 }
 
-func relayOpenCache(path string) (*os.File, error) {
-	return openRegularNoFollow(path, true)
-}
-
-func relayNoLink(path string) error {
-	info, err := os.Lstat(path)
-	if os.IsNotExist(err) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if info.Mode()&os.ModeSymlink != 0 {
-		return errors.New("中转缓存含符号链接，已停止")
-	}
-	return nil
-}
-
 func availableDiskBytes(path string) (uint64, error) {
 	var stat syscall.Statfs_t
 	if err := syscall.Statfs(path, &stat); err != nil {

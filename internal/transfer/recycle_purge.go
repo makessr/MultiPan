@@ -100,7 +100,7 @@ func validRecyclePurgeSource(s recyclePurgeSource) bool {
 	}
 	if s.Purpose == guangyaPurgePurpose {
 		return s.AccountID != "" && s.Scope != "" && s.Kind == "guangya" &&
-			validQuarkFolder(e.ID) && e.ID != "0" && e.ID != guangyaRoot && relayName(e.Name) &&
+			validQuarkFolder(e.ID) && e.ID != "0" && e.ID != guangyaRoot && validEntryName(e.Name) &&
 			(e.Kind == "file" || e.Kind == "folder") && e.FileID == "" && e.RestoreHandle == "" &&
 			(e.Size == nil || *e.Size >= 0)
 	}

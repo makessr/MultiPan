@@ -357,7 +357,7 @@ func (u *HTTPUploader) quarkUpload(ctx context.Context, a Account, f File, folde
 	}
 	var existingIDs map[string]bool
 	if recordID != nil {
-		existingIDs, e = readRelayNativeTargetIDs(ctx, u.Client, a, folder, f.Name)
+		existingIDs, e = readTargetEntryIDs(ctx, u.Client, a, folder, f.Name)
 		if e != nil {
 			return e
 		}
@@ -396,7 +396,7 @@ func (u *HTTPUploader) quarkUpload(ctx context.Context, a Account, f File, folde
 		if id == "" {
 			id = pre.FID
 		}
-		if !result.Finish || !validRelayTargetFolderID(a.Kind, id) ||
+		if !result.Finish || !validTargetFolderID(a.Kind, id) ||
 			existingIDs[id] || pre.FID != "" && pre.FID != id {
 			return errors.New("夸克上传缺少明确受理和新文件 ID，保持待核对")
 		}

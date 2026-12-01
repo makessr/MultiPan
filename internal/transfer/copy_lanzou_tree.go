@@ -163,7 +163,7 @@ func hashLanzouCopyTree(ctx context.Context, client *http.Client, a Account, row
 		if err != nil {
 			return nil, err
 		}
-		digest, err := relayHash(ctx, resp.Body, row.Size, nil)
+		digest, err := hashContent(ctx, resp.Body, row.Size, nil)
 		resp.Body.Close()
 		if err != nil || *entry.Size != row.Size {
 			return nil, errors.New("蓝奏目录内文件读取不完整或大小已变化")

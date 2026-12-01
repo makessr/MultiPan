@@ -25,7 +25,8 @@ func pendingReviewFixture(t *testing.T) *Manager {
 	b := Account{ID: "b", Kind: "baidu", Endpoint: BaiduAPI, Secret: "BDUSS=private-b"}
 	g := Account{ID: "g", Kind: "guangya", Endpoint: GuangyaAPI, Secret: "private-g"}
 	d := Account{ID: "d", Kind: "webdav", Endpoint: "https://dav.fixture", Folder: "/", Username: "private-user", Secret: "private-d"}
-	m.accounts = []Account{q, b, g, d}
+	p := Account{ID: "p", Kind: "pan123", Endpoint: Pan123API, Secret: "private-p"}
+	m.accounts = []Account{q, b, g, d, p}
 	now := time.Now()
 	creation := &shareOperation{in: ShareInput{AccountID: "q", ParentID: "0", EntryID: "file", Name: "file.txt", Action: "create"}, scope: downloadScope(q), key: "creation-key", share: "provider-private", created: now, result: ShareResult{ID: "same", State: "unknown", Kind: "quark", Name: "file.txt", CanCheck: true, URL: "https://pan.quark.cn/s/private-url", Password: "private-password", Message: "provider-private-error"}}
 	creation.saved = snapshotShare(creation)
@@ -40,18 +41,17 @@ func pendingReviewFixture(t *testing.T) *Manager {
 	m.shares["settings"] = settings
 	m.shareRevokes["same"] = &shareRevocation{saved: diskShareRevocation{Source: managedShareHandle{Kind: "quark", AccountID: "q", Scope: downloadScope(q), ProviderID: "another-private", Name: "revoke.txt"}, Submitted: true, Result: ShareRevocationResult{ID: "same", Name: "revoke.txt", State: "unknown", Created: now, CanCheck: true}}}
 	size := int64(1)
-	m.copies["same"] = &copyOperation{saved: diskCopy{Scope: downloadScope(b), Submitted: true, Input: MoveBatchEntry{Input: MoveFileInput{AccountID: "b", ParentID: "/", EntryID: "/file.txt", Name: "file.txt", DestinationID: "/target"}}, Source: CloudEntry{ID: "/file.txt", Name: "file.txt", Size: &size}, Manifest: []CopyManifestItem{{Path: "", Size: 1}}, Receipt: CopyReceipt{ID: "same", AccountID: "b", Name: "copy.txt", State: "unknown", Created: now}}}
+	m.copies["same"] = &copyOperation{saved: diskCopy{Scope: downloadScope(p), Submitted: true, Input: MoveBatchEntry{Input: MoveFileInput{AccountID: "p", ParentID: "0", EntryID: "file", Name: "file.txt", DestinationID: "0"}}, Source: CloudEntry{ID: "file", Name: "file.txt", Size: &size}, Manifest: []CopyManifestItem{{Path: "", Size: 1}}, Pan123: &pan123CopyProof{FolderID: "100", Immediate: true}, Receipt: CopyReceipt{ID: "same", AccountID: "p", Name: "copy.txt", State: "unknown", Created: now, OutputFolder: "copy"}}}
 	m.trashes["same"] = &trashOperation{saved: diskTrash{Source: trashSource{Scope: downloadScope(b), Input: TrashInput{AccountID: "b", ParentID: "/", Entry: CloudEntry{ID: "/file.txt", Name: "file.txt", ObjectID: "1", Size: &size}}, Original: RecycleEntry{ID: "1", Name: "file.txt", Kind: "file", Size: &size, OriginalPath: "/file.txt"}}, Submitted: true, Receipt: TrashReceipt{ID: "same", AccountID: "b", Name: "trash.txt", State: "unknown", Created: now}}}
 	m.recycleRestores["same"] = &recycleRestore{saved: diskRecycleRestore{Source: recycleRestoreSource{Purpose: "baidu-recycle-restore-v1", AccountID: "b", Scope: downloadScope(b), Page: 1, Entry: RecycleEntry{ID: "1", Name: "file.txt", Kind: "file", Size: &size, OriginalPath: "/file.txt"}}, Submitted: true, Result: RecycleRestoreResult{ID: "same", Name: "restore.txt", State: "unknown", Created: now, CanCheck: true}}}
 	m.recyclePurges["same"] = &recyclePurgeOperation{saved: diskRecyclePurge{Source: recyclePurgeSource{Purpose: "recycle-purge-v1", Kind: "baidu", AccountID: "b", Scope: downloadScope(b), Entry: RecycleEntry{ID: "1", Name: "file.txt", Kind: "file", Size: &size, OriginalPath: "/file.txt"}}, Submitted: true, Acknowledged: true, Receipt: TrashReceipt{ID: "same", AccountID: "b", Name: "purge.txt", State: "unknown", Created: now}}}
-	m.relays = []diskRelay{{SourceKind: "baidu", TargetKind: "webdav", Input: RelayInput{SourceAccountID: "b", TargetAccountID: "d", ParentID: "/", EntryID: "/file.txt", Name: "file.txt", Size: 1, DestinationID: "/"}, SourceScope: downloadScope(b), TargetScope: downloadScope(d), Submitted: true, Job: RelayJob{ID: "same", Name: "relay.txt", State: "unknown", Created: now}}}
 	return m
 }
 
 func TestPendingReviewLocalIsolationAndLimits(t *testing.T) {
 	m := pendingReviewFixture(t)
 	s := m.PendingReview()
-	if len(s.Rows) != 8 || s.Total != 8 || s.Limited {
+	if len(s.Rows) != 7 || s.Total != 7 || s.Limited {
 		t.Fatal(s)
 	}
 	seen := map[string]bool{}
@@ -60,11 +60,7 @@ func TestPendingReviewLocalIsolationAndLimits(t *testing.T) {
 			t.Fatal("cross-kind collision")
 		}
 		seen[r.Key] = true
-		if r.Kind == "relay" {
-			if r.CanCheck {
-				t.Fatal("relay check exposed")
-			}
-		} else if !r.CanCheck {
+		if !r.CanCheck {
 			t.Fatal("pending receipt cannot check", r)
 		}
 	}
@@ -92,7 +88,7 @@ func TestPendingReviewLocalIsolationAndLimits(t *testing.T) {
 	m.copies["same"].saved.Receipt.State = "confirmed"
 	m.mu.Unlock()
 	s = m.PendingReview()
-	if len(s.Rows) != 7 {
+	if len(s.Rows) != 6 {
 		t.Fatal("removed-account pending lost or finalized receipt resurrected", s)
 	}
 	for _, r := range s.Rows {
@@ -110,7 +106,6 @@ func TestPendingReviewLocalIsolationAndLimits(t *testing.T) {
 	m.trashes = nil
 	m.recycleRestores = nil
 	m.recyclePurges = nil
-	m.relays = nil
 	for i := 0; i < 2001; i++ {
 		id := fmt.Sprintf("%04d", i)
 		m.shares[id] = &shareOperation{in: ShareInput{AccountID: "removed"}, created: time.Unix(int64(i), 0), result: ShareResult{ID: id, Name: id, State: "unknown"}}

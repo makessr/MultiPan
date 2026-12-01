@@ -43,11 +43,6 @@ type copyOperation struct {
 func copyKey(d diskCopy) string {
 	return d.Scope + "\x00" + d.Input.Input.EntryID + "\x00" + d.Input.Input.DestinationID
 }
-func validCopyInput(in MoveBatchEntry) bool {
-	r := in.Input
-	return r.AccountID != "" && validBaiduPath(r.EntryID) && r.EntryID != "/" && validBaiduPath(r.ParentID) && validBaiduPath(r.DestinationID) && path.Dir(r.EntryID) == r.ParentID && path.Base(r.EntryID) == r.Name && r.ParentID != r.DestinationID
-}
-
 func validSavedCopy(d diskCopy) bool {
 	if d.Receipt.OutputFolder == lanzouCopyFolderPrefix+d.Receipt.ID {
 		return validSavedLanzouCopy(d)
@@ -65,7 +60,7 @@ func validSavedCopy(d diskCopy) bool {
 		return false
 	}
 	if d.Receipt.OutputFolder == "" {
-		return d.Pan123 == nil && d.Guangya == nil && validCopyInput(d.Input)
+		return false
 	}
 	if !d.Direct123 && d.Receipt.OutputFolder == guangyaCopyFolderPrefix+d.Receipt.ID {
 		return validSavedGuangyaCopy(d)
@@ -78,7 +73,7 @@ func validSavedCopy(d diskCopy) bool {
 	if !d.Submitted {
 		return p == nil
 	}
-	if p == nil || p.FileID != "" || (!d.Input.Folder && !validRelayVersion("pan123", p.MD5)) || (d.Input.Folder && p.MD5 != "") ||
+	if p == nil || p.FileID != "" || (!d.Input.Folder && !validContentVersion("pan123", p.MD5)) || (d.Input.Folder && p.MD5 != "") ||
 		p.FolderID != "" && (!valid123Folder(p.FolderID) || p.FolderID == "0" ||
 			p.FolderID == d.Input.Input.EntryID || p.FolderID == d.Input.Input.ParentID || p.FolderID == d.Input.Input.DestinationID) ||
 		p.TaskID != "" && (!valid123Folder(p.TaskID) || p.TaskID == "0" || p.Immediate) {
@@ -126,6 +121,10 @@ func (m *Manager) restoreCopies(rows []diskCopy) error {
 	m.copies = map[string]*copyOperation{}
 	seen := map[string]bool{}
 	for _, d := range rows {
+		if d.Receipt.OutputFolder == "" {
+			// Legacy relay copy record; the relay feature was removed.
+			continue
+		}
 		r := d.Receipt
 		if !validSavedCopy(d) || d.Scope == "" || r.ID == "" || r.Created.IsZero() || r.AccountID != d.Input.Input.AccountID || r.Name != d.Input.Input.Name || r.Destination != d.Input.Input.DestinationID || m.copies[r.ID] != nil || seen[copyKey(d)] || d.Submitted && !validCopyManifest(d) {
 			return errors.New("复制记录损坏或重复，未覆盖原状态")
@@ -218,7 +217,7 @@ func (m *Manager) CopyGuangyaFileToDirectory(ctx context.Context, row MoveBatchE
 }
 
 func (m *Manager) copyEntry(ctx context.Context, row MoveBatchEntry, directKind string) (CloudEntry, error) {
-	if !validCopyInput(row) && !validPan123CopyInput(row) && !validGuangyaCopyInput(row) && !validLanzouCopyInput(row) {
+	if !validPan123CopyInput(row) && !validGuangyaCopyInput(row) && !validLanzouCopyInput(row) {
 		return CloudEntry{}, errors.New("复制项目无效，请刷新")
 	}
 	m.folderMutationMu.Lock()
@@ -242,8 +241,7 @@ func (m *Manager) copyEntry(ctx context.Context, row MoveBatchEntry, directKind 
 		m.mu.Unlock()
 		return CloudEntry{}, errors.New("直接复制仅支持同一光鸭账号的项目")
 	}
-	if !(native123 && validPan123CopyInput(row) || nativeGuangya && validGuangyaCopyInput(row) || nativeLanzou && validLanzouCopyInput(row) ||
-		(a.Kind == "baidu" || a.Kind == "ctdav" || a.Kind == "webdav") && validCopyInput(row)) {
+	if !(native123 && validPan123CopyInput(row) || nativeGuangya && validGuangyaCopyInput(row) || nativeLanzou && validLanzouCopyInput(row)) {
 		m.mu.Unlock()
 		return CloudEntry{}, errors.New("此网盘不支持复制")
 	}
@@ -330,10 +328,7 @@ func (m *Manager) copyEntry(ctx context.Context, row MoveBatchEntry, directKind 
 	} else if nativeLanzou {
 		result, err = startLanzouCopy(ctx, client, a, d, checkpoint)
 	} else {
-		result, err = copyAccountEntry(ctx, client, a, row, func(source CloudEntry, manifest []CopyManifestItem) error {
-			d.Source, d.Manifest = source, manifest
-			return checkpoint(d)
-		})
+		err = errors.New("此网盘不支持复制")
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -506,11 +501,7 @@ func verifyCopyResultFolder(ctx context.Context, client *http.Client, a Account,
 			return expected, nil
 		}
 	} else if a.Kind == "pan123" && d.Pan123 != nil || a.Kind == "guangya" && d.Guangya != nil {
-		job := diskRelay{
-			Input: RelayInput{DestinationID: d.Input.Input.DestinationID, Name: name}, TargetKind: a.Kind,
-			TargetFolderID: id, CreatedAck: true,
-		}
-		if err := relayDirectoryTarget(ctx, client, a, job); err != nil {
+		if err := verifyCreatedFolder(ctx, client, a, d.Input.Input.DestinationID, name, id); err != nil {
 			return CloudFolder{}, err
 		}
 		return expected, nil
@@ -558,7 +549,7 @@ func (m *Manager) CheckCopy(ctx context.Context, id string) (CopyReceipt, error)
 	} else if d.Lanzou != nil {
 		_, e = checkLanzouCopy(ctx, client, a, d)
 	} else {
-		_, e = checkCopySnapshot(ctx, client, a, d.Input, d.Source, d.Manifest)
+		e = errors.New("此复制记录不支持核对")
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()

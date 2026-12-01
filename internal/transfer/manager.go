@@ -18,12 +18,6 @@ type Manager struct {
 	renewCancel         context.CancelFunc
 	renewingID          string
 	accountCheck        *accountCheck
-	relays              []diskRelay
-	relayActive         string
-	relayCancel         context.CancelFunc
-	relaySnapshotCancel context.CancelFunc
-	relayPreflight      *RelayPreflight
-	relayPauseVersion   uint64
 	workers             sync.WaitGroup
 	settings            TransferSettings
 	downloads           []DownloadJob
@@ -120,9 +114,6 @@ func NewManager(path string, u Uploader) (*Manager, error) {
 	if err := m.restoreRecyclePurges(s.RecyclePurges); err != nil {
 		return nil, err
 	}
-	if err := m.restoreRelays(s.Relays); err != nil {
-		return nil, err
-	}
 	return m, nil
 }
 func (m *Manager) Snapshot() Snapshot {
@@ -135,7 +126,7 @@ func (m *Manager) Snapshot() Snapshot {
 	return s
 }
 func (m *Manager) saveLocked() error {
-	s := diskState{Schema: 1, Tasks: m.tasks, Fingerprints: m.fingerprints, Settings: m.settings, Downloads: m.downloads, Relays: m.relays}
+	s := diskState{Schema: 1, Tasks: m.tasks, Fingerprints: m.fingerprints, Settings: m.settings, Downloads: m.downloads}
 	for _, op := range m.recyclePurges {
 		s.RecyclePurges = append(s.RecyclePurges, op.saved)
 	}
@@ -185,7 +176,10 @@ func validateAccount(a Account) error {
 		if len(strings.TrimSpace(a.Secret)) < 24 {
 			return errors.New("诚通网页版登录令牌无效，请重新登录")
 		}
-		if a.Endpoint != "" && a.Endpoint != CtWebAPI {
+		if a.Endpoint == "" {
+			a.Endpoint = CtWebAPI
+		}
+		if a.Endpoint != CtWebAPI {
 			return errors.New("诚通网页版接口地址无效")
 		}
 		if _, err := strconv.ParseInt(a.Folder, 10, 64); err != nil && a.Folder != "" && !strings.HasPrefix(a.Folder, "d") {
@@ -659,18 +653,6 @@ func (m *Manager) Close() {
 	}
 	if m.accountCheck != nil && m.accountCheck.running {
 		m.accountCheck.cancel()
-	}
-	if m.relayCancel != nil {
-		m.relayCancel()
-	}
-	if m.relaySnapshotCancel != nil {
-		m.relaySnapshotCancel()
-	}
-	for i := range m.relays {
-		if m.relays[i].Job.State == "queued" {
-			m.relays[i].Job.State = "paused"
-			m.relays[i].Job.Message = "程序已退出；明确继续后处理"
-		}
 	}
 	if m.purgeCancel != nil {
 		m.purgeCancel()

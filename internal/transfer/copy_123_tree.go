@@ -25,7 +25,7 @@ func readPan123CopyTree(ctx context.Context, client *http.Client, a Account, roo
 		if depth > pan123CopyMaxTreeDepth {
 			return errors.New("123 复制目录超过 8 层")
 		}
-		page, err := relayDirectoryPage(ctx, client, a, id)
+		page, err := strictDirectoryPage(ctx, client, a, id)
 		if err != nil {
 			return err
 		}
@@ -44,7 +44,7 @@ func readPan123CopyTree(ctx context.Context, client *http.Client, a Account, roo
 					return errors.New("123 复制目录最多包含 20 个文件夹")
 				}
 			} else {
-				if entry.Size == nil || *entry.Size < 0 || *entry.Size > math.MaxInt64-total || !validRelayVersion("pan123", entry.revision) {
+				if entry.Size == nil || *entry.Size < 0 || *entry.Size > math.MaxInt64-total || !validContentVersion("pan123", entry.revision) {
 					return errors.New("123 子文件缺少可核对的大小或网盘 MD5")
 				}
 				item.Size, item.MD5 = *entry.Size, entry.revision
@@ -82,7 +82,7 @@ func validPan123CopyTree(items []CopyManifestItem, rootID string) bool {
 			if folders > pan123CopyMaxTreeFolders || item.MD5 != "" || item.Size != 0 {
 				return false
 			}
-		} else if !validRelayVersion("pan123", item.MD5) {
+		} else if !validContentVersion("pan123", item.MD5) {
 			return false
 		}
 	}

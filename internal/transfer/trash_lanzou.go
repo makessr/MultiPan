@@ -28,7 +28,7 @@ func validLanzouFolderContents(contents *lanzouFolderContents) bool {
 	bytes := 0
 	for _, f := range contents.Files {
 		bytes += len(f.ID) + len(f.Name)
-		if bytes > 16<<10 || !valid123Folder(f.ID) || f.ID == "0" || !relayName(f.Name) || seen[f.ID] {
+		if bytes > 16<<10 || !valid123Folder(f.ID) || f.ID == "0" || !validEntryName(f.Name) || seen[f.ID] {
 			return false
 		}
 		seen[f.ID] = true

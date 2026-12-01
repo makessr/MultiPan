@@ -23,7 +23,7 @@ type pan123CopyProof struct {
 
 func validPan123CopyInput(row MoveBatchEntry) bool {
 	in := row.Input
-	return in.AccountID != "" && relayName(in.Name) &&
+	return in.AccountID != "" && validEntryName(in.Name) &&
 		valid123Folder(in.ParentID) && valid123Folder(in.DestinationID) &&
 		valid123Folder(in.EntryID) && in.EntryID != "0" && in.EntryID != in.ParentID &&
 		in.EntryID != in.DestinationID && in.ParentID != in.DestinationID
@@ -31,7 +31,7 @@ func validPan123CopyInput(row MoveBatchEntry) bool {
 
 func readPan123CopySource(ctx context.Context, client *http.Client, a Account, row MoveBatchEntry) (CloudEntry, error) {
 	in := row.Input
-	page, err := relayDirectoryPage(ctx, client, a, in.ParentID)
+	page, err := strictDirectoryPage(ctx, client, a, in.ParentID)
 	if err != nil {
 		return CloudEntry{}, err
 	}
@@ -42,7 +42,7 @@ func selectPan123CopySource(page FilePage, input MoveBatchEntry) (CloudEntry, er
 	in := input.Input
 	for _, row := range page.Entries {
 		if row.ID == in.EntryID && row.Name == in.Name && row.Folder == input.Folder &&
-			(row.Folder || row.Size != nil && *row.Size >= 0 && validRelayVersion("pan123", row.revision)) {
+			(row.Folder || row.Size != nil && *row.Size >= 0 && validContentVersion("pan123", row.revision)) {
 			return row, nil
 		}
 	}
@@ -93,7 +93,7 @@ func startPan123Copy(ctx context.Context, client *http.Client, a Account, d disk
 	if err != nil {
 		return CloudEntry{}, err
 	}
-	before, err := relayDirectoryPage(ctx, client, a, in.DestinationID)
+	before, err := strictDirectoryPage(ctx, client, a, in.DestinationID)
 	if err != nil {
 		return CloudEntry{}, err
 	}
@@ -128,8 +128,7 @@ func startPan123Copy(ctx context.Context, client *http.Client, a Account, d disk
 	if err = persist(d); err != nil {
 		return CloudEntry{}, err
 	}
-	job := diskRelay{Input: RelayInput{DestinationID: in.DestinationID, Name: d.Receipt.OutputFolder}}
-	create, err := prepareRelayDirectoryCreate(ctx, client, a, job)
+	create, err := preparePan123FolderCreate(ctx, client, a, in.DestinationID, d.Receipt.OutputFolder)
 	if err != nil {
 		return CloudEntry{}, err
 	}
@@ -152,7 +151,7 @@ func startPan123Copy(ctx context.Context, client *http.Client, a Account, d disk
 	if err = checkPan123CopyFolder(ctx, client, a, d); err != nil {
 		return CloudEntry{}, err
 	}
-	folder, err := relayDirectoryPage(ctx, client, a, proof.FolderID)
+	folder, err := strictDirectoryPage(ctx, client, a, proof.FolderID)
 	if err != nil || len(folder.Entries) != 0 {
 		return CloudEntry{}, errors.New("123 新复制目录未能确认为空，未复制文件")
 	}
@@ -236,11 +235,7 @@ func pan123DirectFolderChildren(d diskCopy) ([]map[string]any, error) {
 }
 
 func checkPan123CopyFolder(ctx context.Context, client *http.Client, a Account, d diskCopy) error {
-	j := diskRelay{
-		Input:      RelayInput{DestinationID: d.Input.Input.DestinationID, Name: d.Receipt.OutputFolder},
-		TargetKind: "pan123", TargetFolderID: d.Pan123.FolderID, CreatedAck: true,
-	}
-	return relayDirectoryTarget(ctx, client, a, j)
+	return verifyCreatedFolder(ctx, client, a, d.Input.Input.DestinationID, d.Receipt.OutputFolder, d.Pan123.FolderID)
 }
 
 func checkPan123Original(ctx context.Context, client *http.Client, a Account, d diskCopy) error {
@@ -297,7 +292,7 @@ func checkPan123Copy(ctx context.Context, client *http.Client, a Account, d disk
 	}
 	target := CloudEntry{ID: proof.FolderID, Name: d.Receipt.OutputFolder, Folder: true}
 	if !d.Direct123 {
-		folder, err := relayDirectoryPage(ctx, client, a, proof.FolderID)
+		folder, err := strictDirectoryPage(ctx, client, a, proof.FolderID)
 		if err != nil || len(folder.Entries) != 1 {
 			return CloudEntry{}, errors.New("123 新目录中的复制结果无法核对")
 		}

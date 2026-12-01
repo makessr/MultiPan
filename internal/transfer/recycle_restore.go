@@ -147,7 +147,7 @@ func validRecycleRestoreSource(h recycleRestoreSource) bool {
 	if h.Purpose == "guangya-recycle-restore-v1" {
 		return h.AccountID != "" && h.Scope != "" && h.Page >= 1 && h.Page <= 1000 &&
 			validQuarkFolder(e.ID) && e.ID != "0" && e.ID != guangyaRoot && validGuangyaRestoreParent(e.ParentID, e.ID) &&
-			e.OriginalPath == guangyaRestorePath(e.ParentID, e.Name) && relayName(e.Name) &&
+			e.OriginalPath == guangyaRestorePath(e.ParentID, e.Name) && validEntryName(e.Name) &&
 			(e.Kind == "folder" || e.Kind == "file" && e.Size != nil) &&
 			(e.Size == nil || *e.Size >= 0) && e.FileID == "" && e.RestoreHandle == ""
 	}

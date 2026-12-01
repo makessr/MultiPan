@@ -86,14 +86,14 @@ func listDAVFiles(ctx context.Context, client *http.Client, a Account, folder st
 		href, e := url.Parse(r.Href)
 		if e != nil {
 			if strict {
-				return p, errors.New("目录清单含无效路径，未创建中转任务")
+				return p, errors.New("目录清单含无效路径，未通过严格核对")
 			}
 			continue
 		}
 		u := base.ResolveReference(href)
 		if u.Scheme != base.Scheme || u.Host != base.Host || u.RawQuery != "" || u.Fragment != "" {
 			if strict {
-				return p, errors.New("目录清单含其他来源，未创建中转任务")
+				return p, errors.New("目录清单含其他来源，未通过严格核对")
 			}
 			continue
 		}
@@ -123,12 +123,12 @@ func listDAVFiles(ctx context.Context, client *http.Client, a Account, folder st
 		}
 		if !accessible {
 			if strict {
-				return p, errors.New("目录清单含不可读取项目，未创建中转任务")
+				return p, errors.New("目录清单含不可读取项目，未通过严格核对")
 			}
 			continue
 		}
 		if strict && !typed {
-			return p, errors.New("目录清单缺少项目类型，未创建中转任务")
+			return p, errors.New("目录清单缺少项目类型，未通过严格核对")
 		}
 		current := strings.TrimRight(base.Path, "/")
 		if current == "" {
@@ -143,7 +143,7 @@ func listDAVFiles(ctx context.Context, client *http.Client, a Account, folder st
 		}
 		if path.Dir(clean) != current || !strings.HasPrefix(clean, root+"/") {
 			if strict {
-				return p, errors.New("目录清单含非直接子项，未创建中转任务")
+				return p, errors.New("目录清单含非直接子项，未通过严格核对")
 			}
 			continue
 		}

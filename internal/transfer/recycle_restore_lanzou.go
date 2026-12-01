@@ -28,7 +28,7 @@ func lanzouListedRecycleEntry(row RecycleEntry, kind string) (RecycleEntry, bool
 	// Keep below historical display cutoffs and reject explicit truncation.
 	// The filename is used to detect conflicts in the restore destination.
 	if !matches || row.Kind != kind || !validLanzouRecycleID(id) ||
-		!relayName(row.Name) ||
+		!validEntryName(row.Name) ||
 		len(row.Name) >= 34 || utf8.RuneCountInString(row.Name) >= 17 ||
 		strings.Contains(row.Name, "…") || strings.Contains(row.Name, "...") ||
 		row.ParentID != "" || row.OriginalPath != "" || row.Size != nil || row.RestoreHandle != "" {
@@ -208,7 +208,7 @@ func validLanzouRestoreEntry(entry RecycleEntry) bool {
 	return ok && (kind == "file" || kind == "folder") && kind == entry.Kind &&
 		validLanzouRecycleID(id) && valid123Folder(id) && entry.FileID == id &&
 		validLanzouTrashParent(entry.ParentID) && (kind != "folder" || id != entry.ParentID) &&
-		relayName(entry.Name) &&
+		validEntryName(entry.Name) &&
 		entry.Size == nil && entry.RestoreHandle == "" &&
 		entry.OriginalPath == lanzouTrashEntry(entry.ParentID, CloudEntry{Name: entry.Name}).OriginalPath
 }

@@ -38,7 +38,6 @@ type pendingReviewSource struct {
 func (m *Manager) PendingReview() PendingReviewSnapshot {
 	m.mu.Lock()
 	wanted := map[string]pendingReviewSource{}
-	moveTimes := map[string]time.Time{}
 	groups := map[string]map[string]bool{}
 	closing := m.closing
 	add := func(kind, id, account, state string, busy bool) {
@@ -73,18 +72,6 @@ func (m *Manager) PendingReview() PendingReviewSnapshot {
 	for id, op := range m.recyclePurges {
 		add("purge", id, op.saved.Source.AccountID, op.saved.Receipt.State, op.running)
 	}
-	for _, d := range m.relays {
-		state := d.Job.State
-		if state == "moving" {
-			state = "working"
-			moveTimes[d.Job.ID] = d.Move.Created
-		}
-		if state == "move_unknown" {
-			state = "unknown"
-			moveTimes[d.Job.ID] = d.Move.Created
-		}
-		add("relay", d.Job.ID, d.Input.SourceAccountID, state, m.relayActive == d.Job.ID)
-	}
 	m.mu.Unlock()
 	rows := []PendingReviewRow{}
 	appendRow := func(kind, id, name, state string, created time.Time, canCheck bool) {
@@ -93,7 +80,7 @@ func (m *Manager) PendingReview() PendingReviewSnapshot {
 		if !ok || state != "unknown" && state != "working" {
 			return
 		}
-		rows = append(rows, PendingReviewRow{Key: key, Kind: kind, ID: id, AccountID: s.account, Name: name, State: state, Created: created, CanCheck: canCheck && !s.busy && !closing && state == "unknown" && kind != "relay"})
+		rows = append(rows, PendingReviewRow{Key: key, Kind: kind, ID: id, AccountID: s.account, Name: name, State: state, Created: created, CanCheck: canCheck && !s.busy && !closing && state == "unknown"})
 	}
 	for _, r := range m.ShareHistory() {
 		kind := "share"
@@ -127,20 +114,6 @@ func (m *Manager) PendingReview() PendingReviewSnapshot {
 			appendRow("purge", r.ID, r.Name, r.State, r.Created, r.CanCheck)
 		}
 	}
-	for _, r := range m.RelayJobs() {
-		state := r.State
-		if state == "moving" {
-			state = "working"
-		}
-		if state == "move_unknown" {
-			state = "unknown"
-		}
-		created := r.Created
-		if stamp, ok := moveTimes[r.ID]; ok {
-			created = stamp
-		}
-		appendRow("relay", r.ID, r.Name, state, created, r.CanCheck)
-	}
 	sort.Slice(rows, func(i, j int) bool {
 		if rows[i].Created.Equal(rows[j].Created) {
 			return rows[i].Key < rows[j].Key
@@ -155,8 +128,8 @@ func (m *Manager) PendingReview() PendingReviewSnapshot {
 	return s
 }
 
-// No start/resume/clear/write dispatch exists here. Relay full-content checks
-// stay in their original module and cannot be started by this endpoint.
+// No start/resume/clear/write dispatch exists here. Full-content checks stay in
+// their original module and cannot be started by this endpoint.
 func (m *Manager) CheckPendingReview(ctx context.Context, kind, id string) (PendingReviewOutcome, error) {
 	allowed := false
 	for _, r := range m.PendingReview().Rows {

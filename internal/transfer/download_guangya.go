@@ -24,7 +24,7 @@ func readGuangyaFileHash(ctx context.Context, client *http.Client, a Account, pa
 		(resp.ContentLength >= 0 && resp.ContentLength != *entry.Size) {
 		return "", errors.New("光鸭未返回与文件大小一致的完整内容")
 	}
-	digest, err := relayHash(ctx, resp.Body, *entry.Size, progress)
+	digest, err := hashContent(ctx, resp.Body, *entry.Size, progress)
 	if err != nil {
 		return "", errors.New("光鸭文件读取不完整，无法核对 SHA256")
 	}

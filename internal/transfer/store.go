@@ -12,7 +12,6 @@ type diskAccount struct {
 	Secret  string  `json:"secret"`
 }
 type diskState struct {
-	Relays          []diskRelay           `json:"relays,omitempty"`
 	RecyclePurges   []diskRecyclePurge    `json:"recyclePurges,omitempty"`
 	Trashes         []diskTrash           `json:"trashes,omitempty"`
 	Copies          []diskCopy            `json:"copies,omitempty"`
