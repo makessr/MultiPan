@@ -574,6 +574,35 @@ func (m *Manager) CheckCopy(ctx context.Context, id string) (CopyReceipt, error)
 	}
 	return op.saved.Receipt, nil
 }
+// AbandonCopy 删除一条无法再核对的本机复制记录。
+// 只在用户已到网盘确认没有可认领副本后使用；不发送任何云端请求，也不删除云端文件。
+func (m *Manager) AbandonCopy(accountID, id string) error {
+	m.folderMutationMu.Lock()
+	defer m.folderMutationMu.Unlock()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closing {
+		return errors.New("程序正在退出")
+	}
+	op := m.copies[id]
+	a := m.downloadAccountLocked(accountID)
+	if op == nil || op.saved.Receipt.AccountID != accountID || downloadScope(a) != op.saved.Scope {
+		return errors.New("复制记录不存在，或账号来源已改变")
+	}
+	if op.running {
+		return errors.New("该记录正在核对或提交，完成后再处理")
+	}
+	if op.saved.Receipt.State != "unknown" {
+		return errors.New("只有待核对的复制记录可以放弃")
+	}
+	delete(m.copies, id)
+	if m.saveLocked() != nil {
+		m.copies[id] = op
+		return errors.New("放弃记录保存失败，已保留原记录")
+	}
+	return nil
+}
+
 func (m *Manager) ClearCopyHistory(accountID string) (int, error) {
 	m.folderMutationMu.Lock()
 	defer m.folderMutationMu.Unlock()
