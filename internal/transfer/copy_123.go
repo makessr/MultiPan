@@ -13,6 +13,9 @@ import (
 
 const pan123CopyFolderPrefix = "MultiPan-复制-"
 
+// pan123CopyPollInterval 是复制任务与目标目录的轮询间隔，测试中可缩短。
+var pan123CopyPollInterval = time.Second
+
 type pan123CopyProof struct {
 	MD5       string `json:"md5"`
 	FolderID  string `json:"folderId,omitempty"`
@@ -263,28 +266,8 @@ func checkPan123Copy(ctx context.Context, client *http.Client, a Account, d disk
 		return CloudEntry{}, errors.New("缺少 123 原复制受理凭据，请按记录中的新子目录核对")
 	}
 	if !proof.Immediate {
-		pan := pan123Client{client, a}
-		for i := 0; ; i++ {
-			var task struct {
-				ID        json.Number `json:"taskId"`
-				Status    *int        `json:"status"`
-				ErrorCode *int        `json:"errorCode"`
-			}
-			err := pan.request(ctx, http.MethodGet, "/restful/goapi/v1/file/copy/task", url.Values{"taskId": {proof.TaskID}}, nil, &task)
-			if err != nil || task.ID != json.Number(proof.TaskID) || task.Status == nil || task.ErrorCode != nil && *task.ErrorCode != 0 {
-				return CloudEntry{}, errors.New("123 原复制任务状态无法核对")
-			}
-			if *task.Status == 2 {
-				break
-			}
-			if i == 4 || *task.Status != 0 && *task.Status != 1 {
-				return CloudEntry{}, errors.New("123 原复制任务尚未确认成功")
-			}
-			select {
-			case <-ctx.Done():
-				return CloudEntry{}, ctx.Err()
-			case <-time.After(time.Second):
-			}
+		if err := waitPan123CopyTask(ctx, client, a, proof.TaskID); err != nil {
+			return CloudEntry{}, err
 		}
 	}
 	if err := checkPan123CopyFolder(ctx, client, a, d); err != nil {
@@ -292,9 +275,9 @@ func checkPan123Copy(ctx context.Context, client *http.Client, a Account, d disk
 	}
 	target := CloudEntry{ID: proof.FolderID, Name: d.Receipt.OutputFolder, Folder: true}
 	if !d.Direct123 {
-		folder, err := strictDirectoryPage(ctx, client, a, proof.FolderID)
-		if err != nil || len(folder.Entries) != 1 {
-			return CloudEntry{}, errors.New("123 新目录中的复制结果无法核对")
+		folder, err := waitPan123CopiedEntries(ctx, client, a, proof.FolderID)
+		if err != nil {
+			return CloudEntry{}, err
 		}
 		target = folder.Entries[0]
 	}
@@ -322,4 +305,58 @@ func checkPan123Copy(ctx context.Context, client *http.Client, a Account, d disk
 		return CloudEntry{}, err
 	}
 	return target, nil
+}
+
+// waitPan123CopyTask 轮询复制任务直到成功。任务状态变为成功时目标目录列表可能尚未刷新，
+// 调用方仍需读取目录确认副本，不能只凭任务状态判定完成。
+func waitPan123CopyTask(ctx context.Context, client *http.Client, a Account, taskID string) error {	pan := pan123Client{client, a}
+	for i := 0; ; i++ {
+		var task struct {
+			ID        json.Number `json:"taskId"`
+			Status    *int        `json:"status"`
+			ErrorCode *int        `json:"errorCode"`
+		}
+		err := pan.request(ctx, http.MethodGet, "/restful/goapi/v1/file/copy/task", url.Values{"taskId": {taskID}}, nil, &task)
+		if err != nil || task.ID != json.Number(taskID) || task.Status == nil || task.ErrorCode != nil && *task.ErrorCode != 0 {
+			return errors.New("123 原复制任务状态无法核对")
+		}
+		if *task.Status == 2 {
+			return nil
+		}
+		if i == 4 || *task.Status != 0 && *task.Status != 1 {
+			return errors.New("123 原复制任务尚未确认成功")
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(pan123CopyPollInterval):
+		}
+	}
+}
+
+// waitPan123CopiedEntries 读取新建子目录，等待其中恰好出现一个副本。
+func waitPan123CopiedEntries(ctx context.Context, client *http.Client, a Account, folderID string) (FilePage, error) {
+	var last error
+	for i := 0; ; i++ {
+		page, err := strictDirectoryPage(ctx, client, a, folderID)
+		switch {
+		case err != nil:
+			last = err
+		case len(page.Entries) == 1:
+			return page, nil
+		case len(page.Entries) > 1:
+			return FilePage{}, errors.New("123 新目录中的复制结果无法核对")
+		}
+		if i == 4 {
+			if last != nil {
+				return FilePage{}, last
+			}
+			return FilePage{}, errors.New("123 复制任务已完成，但新目录尚未出现副本，请刷新后核对")
+		}
+		select {
+		case <-ctx.Done():
+			return FilePage{}, ctx.Err()
+		case <-time.After(pan123CopyPollInterval):
+		}
+	}
 }

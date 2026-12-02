@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 )
 
 func TestPan123DirectCopyBatchPreflight(t *testing.T) {
@@ -77,55 +78,74 @@ func TestPan123DirectCopyBatchPreflight(t *testing.T) {
 	}
 }
 
-func TestPan123DirectCopyRequiresNewIdentifiedFile(t *testing.T) {
+func TestPan123DirectCopyUsesNativeCopy(t *testing.T) {
 	const hash = "d41d8cd98f00b204e9800998ecf8427e"
-	for _, scenario := range []string{"success", "same-name", "no-reuse", "no-info", "changed-copy"} {
+	old := pan123CopyPollInterval
+	pan123CopyPollInterval = time.Millisecond
+	defer func() { pan123CopyPollInterval = old }()
+	for _, scenario := range []string{"success", "immediate", "same-name", "task-failed", "missing-entry"} {
 		t.Run(scenario, func(t *testing.T) {
 			a := Account{ID: "fixture", Kind: "pan123", Endpoint: Pan123API}
-			d := diskCopy{Direct123: true, Input: MoveBatchEntry{Input: MoveFileInput{
+			d := diskCopy{Direct123: true, Receipt: CopyReceipt{ID: "c1", State: "working"}, Input: MoveBatchEntry{Input: MoveFileInput{
 				AccountID: a.ID, EntryID: "12", ParentID: "0", DestinationID: "50", Name: "file",
 				SourceTrail: []CloudFolder{{ID: "0"}}, DestinationTrail: []CloudFolder{{ID: "0"}, {ID: "50"}},
 			}}}
 			row := func(id, parent, kind int, name, md5 string) map[string]any {
 				return map[string]any{"FileId": id, "ParentFileId": parent, "FileName": name, "Type": kind, "Size": 512 << 20, "Etag": md5}
 			}
-			requests := 0
 			var checkpoint diskCopy
+			copyRequests, taskRequests := 0, 0
 			client := &http.Client{Transport: quarkTransport(func(r *http.Request) (*http.Response, error) {
 				switch r.URL.Path {
 				case "/b/api/file/list/new":
 					entries := []map[string]any{}
-					if r.URL.Query().Get("parentFileId") == "0" {
+					switch r.URL.Query().Get("parentFileId") {
+					case "0":
 						entries = append(entries, row(12, 0, 0, "file", hash), row(50, 0, 1, "Target", ""))
-					} else if scenario == "same-name" || requests > 0 {
-						md5 := hash
-						if scenario == "changed-copy" {
-							md5 = "d41d8cd98f00b204e9800998ecf8427f"
+					case "50":
+						if scenario == "same-name" {
+							entries = append(entries, row(80, 50, 0, "file", hash))
 						}
-						entries = append(entries, row(75, 50, 0, "file", md5))
+						if copyRequests > 0 && scenario != "task-failed" && scenario != "missing-entry" {
+							entries = append(entries, row(75, 50, 0, "file", hash))
+						}
 					}
 					return quarkResponse(quarkData(map[string]any{"InfoList": entries, "Next": -1}), nil), nil
-				case "/b/api/file/upload_request":
-					requests++
-					if !checkpoint.Submitted || checkpoint.Pan123.FileID != "" {
-						t.Fatal("write without earlier checkpoint")
+				case "/b/api/restful/goapi/v1/file/copy/async":
+					copyRequests++
+					if !checkpoint.Submitted || checkpoint.Pan123 == nil || checkpoint.Pan123.TaskID != "" || checkpoint.Pan123.Immediate {
+						t.Fatal("copy without an earlier checkpoint")
 					}
 					var body struct {
-						Duplicate int    `json:"duplicate"`
-						Parent    int    `json:"parentFileId"`
-						Size      int64  `json:"size"`
-						ETag      string `json:"etag"`
+						FileList []struct {
+							FileID json.Number `json:"fileId"`
+							Parent json.Number `json:"parentFileId"`
+							Size   int64       `json:"size"`
+							ETag   string      `json:"etag"`
+						} `json:"fileList"`
+						Target json.Number `json:"targetFileId"`
 					}
-					if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Duplicate != 1 || body.Parent != 50 || body.ETag != hash || body.Size != 512<<20 {
-						t.Fatalf("incorrect non-overwriting reuse payload: %#v, %v", body, err)
+					if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.FileList) != 1 ||
+						body.FileList[0].FileID != "12" || body.FileList[0].Parent != "0" ||
+						body.FileList[0].Size != 512<<20 || body.FileList[0].ETag != hash || body.Target != "50" {
+						t.Fatalf("incorrect native copy payload: %#v, %v", body, err)
 					}
-					reuse := map[string]any{"Reuse": scenario != "no-reuse", "FileId": 75}
-					if scenario != "no-info" {
-						reuse["Info"] = row(75, 50, 0, "file", hash)
+					if scenario == "immediate" {
+						return quarkResponse(quarkData(map[string]any{"mode": 2}), nil), nil
 					}
-					return quarkResponse(quarkData(reuse), nil), nil
+					return quarkResponse(quarkData(map[string]any{"mode": 1, "taskId": 9}), nil), nil
+				case "/b/api/restful/goapi/v1/file/copy/task":
+					taskRequests++
+					if r.URL.Query().Get("taskId") != "9" {
+						t.Fatalf("unexpected task query: %s", r.URL.RawQuery)
+					}
+					status := 2
+					if scenario == "task-failed" {
+						status = 3
+					}
+					return quarkResponse(quarkData(map[string]any{"taskId": 9, "status": status}), nil), nil
 				default:
-					t.Fatal("unexpected write or upload", r.URL)
+					t.Fatal("unexpected request", r.URL)
 					return nil, nil
 				}
 			})}
@@ -134,18 +154,30 @@ func TestPan123DirectCopyRequiresNewIdentifiedFile(t *testing.T) {
 					t.Fatal("invalid checkpoint")
 				}
 				checkpoint = saved
-				var proof = *saved.Pan123
+				proof := *saved.Pan123
 				checkpoint.Pan123 = &proof
 				return nil
 			})
-			wantSuccess := scenario == "success"
-			if (err == nil) != wantSuccess || wantSuccess && entry.ID != "75" || (requests == 0) != (scenario == "same-name") {
-				t.Fatalf("unexpected result: %v, %d requests, entry ID %q", err, requests, entry.ID)
-			}
-			if requests > 0 {
-				_, err = checkPan123DirectCopy(context.Background(), client, a, checkpoint)
-				if (err == nil) != wantSuccess || requests != 1 {
-					t.Fatalf("unexpected read-only recovery result: %v, %d requests", err, requests)
+			switch scenario {
+			case "success", "immediate":
+				if err != nil || entry.ID != "75" || copyRequests != 1 {
+					t.Fatalf("unexpected result: %v, %d copy requests, entry ID %q", err, copyRequests, entry.ID)
+				}
+				if scenario == "immediate" && taskRequests != 0 {
+					t.Fatalf("immediate copy polled a task: %d", taskRequests)
+				}
+				if scenario == "success" && taskRequests == 0 {
+					t.Fatal("asynchronous copy did not poll the task")
+				}
+				if _, err := checkPan123DirectCopy(context.Background(), client, a, checkpoint); err != nil || copyRequests != 1 {
+					t.Fatalf("unexpected read-only recovery result: %v, %d copy requests", err, copyRequests)
+				}
+			default:
+				if err == nil {
+					t.Fatal("expected a failure")
+				}
+				if scenario == "same-name" && copyRequests != 0 {
+					t.Fatalf("same-name conflict still sent a copy request: %d", copyRequests)
 				}
 			}
 		})

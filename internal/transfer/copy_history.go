@@ -190,7 +190,7 @@ func (m *Manager) CancelCopy(accountID, entryID, destinationID string) bool {
 
 func (m *Manager) CopyPan123FileToDirectory(ctx context.Context, row MoveBatchEntry) (CloudEntry, error) {
 	if row.Folder {
-		return CloudEntry{}, errors.New("此入口仅支持 123 文件秒传复制")
+		return CloudEntry{}, errors.New("此入口仅支持 123 文件直接复制")
 	}
 	return m.copyEntry(ctx, row, "pan123")
 }
