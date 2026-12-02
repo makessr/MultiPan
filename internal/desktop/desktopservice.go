@@ -232,6 +232,9 @@ func (s *DesktopService) ClearCloudCopyHistory(accountID string) (int, error) {
 func (s *DesktopService) CheckCloudCopy(id string) (transfer.CopyReceipt, error) {
 	return s.manager.CheckCopy(context.Background(), id)
 }
+func (s *DesktopService) AbandonCloudCopy(accountID, id string) error {
+	return s.manager.AbandonCopy(accountID, id)
+}
 
 func (s *DesktopService) LocateCloudCopyDestination(accountID, receiptID string) (transfer.CopyDestinationLocation, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

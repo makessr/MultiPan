@@ -13,6 +13,10 @@ import * as transfer$0 from "../transfer/models.js";
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
+export function AbandonCloudCopy(accountID: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(2626940322, accountID, id);
+}
+
 export function AccountCheckStatus(id: string): $CancellablePromise<transfer$0.AccountCheckStatus> {
     return $Call.ByID(1432316022, id);
 }
