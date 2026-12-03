@@ -34,6 +34,11 @@ type RecyclePage struct {
 
 const recyclePageSize = 100
 
+// recycle123SingleResponseLimit bounds how many recycle rows one terminal 123
+// response may carry while still being accepted as a whole inventory. It keeps
+// the existing read-only display bound that the recycle page already enforces.
+const recycle123SingleResponseLimit = 1000
+
 func (m *Manager) ListRecycle(ctx context.Context, accountID string, page int) (RecyclePage, error) {
 	a, e := m.recycleListingAccount(accountID)
 	if e != nil {
@@ -116,6 +121,28 @@ func pan123RecycleFieldKind(raw json.RawMessage) string {
 func pan123RecycleFormatError(reason string, data, list, total, next, length json.RawMessage) error {
 	return fmt.Errorf("123 回收站返回的列表格式无法识别。可复制诊断后反馈。 [RECYCLE/pan123/list] RECYCLE123 data=%s list=%s total=%s next=%s len=%s reason=%s",
 		pan123RecycleFieldKind(data), pan123RecycleFieldKind(list), pan123RecycleFieldKind(total), pan123RecycleFieldKind(next), pan123RecycleFieldKind(length), reason)
+}
+
+// pan123TerminalInventoryComplete reports whether a terminal 123 recycle
+// response carries the whole inventory in a single page. The server may answer
+// with more than one page worth of rows while the cursor already reports the
+// end; that is only trusted when the declared total equals the cumulative row
+// count through this page and the optional length field agrees with the rows
+// received. A missing length field is allowed, a contradictory one is not.
+func pan123TerminalInventoryComplete(total, length json.RawMessage, invalidTotal bool, page, rows int) bool {
+	if invalidTotal || total == nil || rows <= 0 || rows > recycle123SingleResponseLimit {
+		return false
+	}
+	var declared int64
+	if json.Unmarshal(total, &declared) != nil || declared != int64((page-1)*recyclePageSize+rows) {
+		return false
+	}
+	switch string(length) {
+	case "", "null":
+		return true
+	}
+	var n int64
+	return json.Unmarshal(length, &n) == nil && n == int64(rows)
 }
 
 func listAccountRecycle(ctx context.Context, client *http.Client, a Account, page int) (RecyclePage, error) {
@@ -239,13 +266,20 @@ func listAccountRecyclePage(ctx context.Context, client *http.Client, a Account,
 	}
 	var records []json.RawMessage
 	listErr := json.Unmarshal(rows, &records)
-	if a.Kind == "pan123" && forBrowsing && page == 1 && pan123RecycleFieldKind(next) == "end" && listErr == nil && len(records) > 0 && len(records) <= 1000 {
+	// The official recycle page pages with the Next cursor, so a terminal
+	// marker normally ends a page of at most 100 rows. Some accounts receive
+	// the whole trash in one terminal response instead; accept that only with
+	// consistent total and length metadata so no absence claim lacks evidence.
+	completeTerminal := a.Kind == "pan123" && listErr == nil && len(records) > recyclePageSize &&
+		pan123RecycleFieldKind(next) == "end" &&
+		pan123TerminalInventoryComplete(pan123Count, pan123Length, invalidPan123Total, page, len(records))
+	if a.Kind == "pan123" && !completeTerminal && forBrowsing && page == 1 && pan123RecycleFieldKind(next) == "end" && listErr == nil && len(records) > 0 && len(records) <= 1000 {
 		result.BrowseOnly = !invalidPan123Total && len(records) > recyclePageSize || invalidPan123Total && pan123RecycleFieldKind(pan123Count) == "number"
 	}
 	if invalidPan123Total && !result.BrowseOnly {
 		return RecyclePage{}, pan123RecycleFormatError("total", pan123Payload, rows, pan123Count, next, pan123Length)
 	}
-	if listErr != nil || records == nil || len(records) > recyclePageSize && !result.BrowseOnly {
+	if listErr != nil || records == nil || len(records) > recyclePageSize && !result.BrowseOnly && !completeTerminal {
 		if a.Kind == "pan123" {
 			return RecyclePage{}, pan123RecycleFormatError("list", pan123Payload, rows, pan123Count, next, pan123Length)
 		}
