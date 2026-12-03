@@ -69,23 +69,23 @@
 
 支持 Windows 10/11 x64、Windows 11 ARM64、Ubuntu 24.04 / Debian 13（amd64 与 arm64）和 macOS（Apple Silicon 与 Intel）。Windows 需要 Microsoft Edge WebView2 Runtime。
 
-1. 打开[最新正式版](https://github.com/makessr/MultiPan/releases/latest)，或从 [Releases](https://github.com/makessr/MultiPan/releases) 选择具体版本。当前正式版为 1.0.2。
+1. 打开[最新正式版](https://github.com/makessr/MultiPan/releases/latest)，或从 [Releases](https://github.com/makessr/MultiPan/releases) 选择具体版本。当前正式版为 1.0.3。
 2. 按系统和架构下载对应文件，并用附带的 `.sha256` 摘要核对：
-   - Windows x64：`multipan.exe` 直接试用，`MultiPan-setup.exe` 安装到当前用户，`MultiPan-1.0.2-windows-x64-all-users.msi` 安装到所有用户
-   - Windows ARM64：`multipan-windows-arm64.exe`、`MultiPan-1.0.2-windows-arm64-setup.exe`、同架构 MSI
-   - Linux：`multipan_1.0.2_amd64.deb` 或 `multipan_1.0.2_arm64.deb`
-   - macOS：`MultiPan-1.0.2-amd64-macOS.zip` 或 `MultiPan-1.0.2-arm64-macOS.zip`
+   - Windows x64：`multipan.exe` 直接试用，`MultiPan-setup.exe` 安装到当前用户，`MultiPan-1.0.3-windows-x64-all-users.msi` 安装到所有用户
+   - Windows ARM64：`multipan-windows-arm64.exe`、`MultiPan-1.0.3-windows-arm64-setup.exe`、同架构 MSI
+   - Linux：`multipan_1.0.3_amd64.deb` 或 `multipan_1.0.3_arm64.deb`
+   - macOS：`MultiPan-1.0.3-amd64-macOS.zip` 或 `MultiPan-1.0.3-arm64-macOS.zip`
 3. 想试最新的开发构建时，从 [Windows 构建](https://github.com/makessr/MultiPan/actions/workflows/windows.yml) 或 [Linux 与 macOS 构建](https://github.com/makessr/MultiPan/actions/workflows/desktop-unix.yml) 的产物区下载对应架构的压缩包。压缩包内附 SHA-256 摘要和[试用指南](TRIAL-GUIDE.txt)。
 
 全用户安装需要确认 UAC。安装后，`MultiPan-setup.exe --action install --inspect-machine-integration --silent` 会以 `"installer": "msi"` 报告系统级登记的归属，卸载请走「设置 → 应用」。
 
-1.0.2 正式版按项目决定不带 Authenticode 证书，Actions 产物同样未签名：安装和打开时系统可能提示「未知发布者」，请用 Release 页的 SHA-256 摘要核对文件；仓库日后配置证书后，Windows 产物会自动带上签名与时间戳（见[Windows 代码签名](docs/WINDOWS-SIGNING.md)）。安装完成后按上面的[使用](#使用)添加账号并上传第一批文件。
+1.0.3 正式版按项目决定不带 Authenticode 证书，Actions 产物同样未签名：安装和打开时系统可能提示「未知发布者」，请用 Release 页的 SHA-256 摘要核对文件；仓库日后配置证书后，Windows 产物会自动带上签名与时间戳（见[Windows 代码签名](docs/WINDOWS-SIGNING.md)）。安装完成后按上面的[使用](#使用)添加账号并上传第一批文件。
 
 ### Linux
 
 Ubuntu 24.04 或 Debian 13 桌面提供独立的 amd64 和 arm64 安装包。运行 `dpkg --print-architecture` 确认架构，从 [GitHub Releases](https://github.com/makessr/MultiPan/releases) 或 [Linux 与 macOS 构建](https://github.com/makessr/MultiPan/actions/workflows/desktop-unix.yml) 下载对应的 `.deb`，再运行 `sudo apt install ./安装包文件名.deb`。Linux 通过手动导入登录信息添加账号，WebDAV 沿用用户名和密码。
 
-也可以在核对公钥指纹后加入签名 APT 源 `https://makessr.github.io/MultiPan`，用 `sudo apt install multipan` 安装，之后随 `sudo apt update` 升级。每个公开发布的版本会自动更新该源，并保留上一版安装包供旧缓存访问；需要补发时在「Actions → 发布 APT 仓库」手动指定标签运行。源内目前提供 1.0.2 的 amd64 与 arm64 安装包。
+也可以在核对公钥指纹后加入签名 APT 源 `https://makessr.github.io/MultiPan`，用 `sudo apt install multipan` 安装，之后随 `sudo apt update` 升级。每个公开发布的版本会自动更新该源，并保留上一版安装包供旧缓存访问；需要补发时在「Actions → 发布 APT 仓库」手动指定标签运行。源内目前提供 1.0.3 的 amd64 与 arm64 安装包。
 
 Linux 构建、APT 源发布及保留历史索引的流程见[桌面版分发文档](docs/DESKTOP-DISTRIBUTION.md#发布-apt-源)。
 
@@ -106,7 +106,7 @@ Windows 客户端可在「传输设置 → 应用更新」检查 [GitHub Release
 | 停止开发 | 删除与回收站 | 保留已交付功能和历史记录。 |
 | 已核对，维护中 | 盘内文件操作 | 123 云盘与光鸭已支持文件、文件夹直接复制到已有目录：123 的直接复制和复制到独立子目录都走官方复制任务，任务完成后在目标目录等到唯一副本才确认成功；旧版本遗留的「结果未确认」记录可在核对目标后手动放弃，放弃后同一来源和目标可以重新复制。光鸭单文件上限 2 GiB。123 回收站终页一次返回全部项目时，只有总数、长度与行数一致才接受，避免把不完整结果当成空回收站。 |
 | 已移除 | 跨网盘中转 | 按用户决定移除中转复制、中转队列、夸克与光鸭中转复制及相关维护入口。 |
-| 已发布 | 正式发布 | 1.0.2 已作为正式版发布（不带 Authenticode 签名），Windows 应用内更新改为按清单声明决定是否强制验签，并补强 123 回收站终页的完整性核对。Windows x64 和 ARM64 更新均已接入。系统级安装已在隔离环境验证首次安装中断后归档重试、升级中断后恢复原版。发布前核对包含双架构 APT 仓库校验。Windows 开发安装器可只读核对系统级登记和公共快捷方式。全用户 MSI 已随 1.0.1 发布，实际 UAC、跨用户启动及卸载待验收。Linux 仓库已发布在 GitHub Pages 的签名 APT 源上。macOS 提供未公证预览包。 |
+| 已发布 | 正式发布 | 1.0.3 已作为正式版发布（不带 Authenticode 签名），更换更新签名公钥并恢复未签名客户端的应用内更新；1.0.0–1.0.2 需手动安装一次。Windows x64 和 ARM64 更新均已接入。系统级安装已在隔离环境验证首次安装中断后归档重试、升级中断后恢复原版。发布前核对包含双架构 APT 仓库校验。Windows 开发安装器可只读核对系统级登记和公共快捷方式。全用户 MSI 已随 1.0.1 发布，实际 UAC、跨用户启动及卸载待验收。Linux 仓库已发布在 GitHub Pages 的签名 APT 源上。macOS 提供未公证预览包。 |
 
 Windows 系统级安装隔离预检可识别被修改的卸载命令和快捷方式。受保护卸载已在隔离目录验证文件占用、篡改拒绝和重新安装。
 
@@ -124,7 +124,7 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
 
 请确认 `wails3` 所在的 Go 工具目录已加入 `PATH`。构建脚本生成图标和 Wails 绑定，运行 Go 测试、Go vet 和前端专项检查。本地默认额外检查五家网盘的登录窗口能否打开，装有 Windows SDK 时再运行一次代码签名自检。CI 使用同一构建脚本，跳过需要交互桌面的登录窗口检查，并打包、核对安装器及上传产物。
 
-准备新版本时先用 `./scripts/set-version.ps1 -Version 1.0.2` 同步三处版本号（加 `-DryRun` 只检查），再补 CHANGELOG 与 README。配置代码签名证书后，`./scripts/sign-windows-bundle.ps1` 可给已打包的文件补签名与时间戳并重算校验和。发布公开后按[发布前检查](docs/RELEASE-CHECKLIST.md)第 6 步用 `gpgv` 核对 APT 签名与 `Packages.gz` 哈希。
+准备新版本时先用 `./scripts/set-version.ps1 -Version 1.0.3` 同步三处版本号（加 `-DryRun` 只检查），再补 CHANGELOG 与 README。配置代码签名证书后，`./scripts/sign-windows-bundle.ps1` 可给已打包的文件补签名与时间戳并重算校验和。发布公开后按[发布前检查](docs/RELEASE-CHECKLIST.md)第 6 步用 `gpgv` 核对 APT 签名与 `Packages.gz` 哈希。
 
 Linux CI 会按架构和 APT 解析出的依赖清单复用 Debian 包缓存。依赖版本变化时自动重新下载。
 
