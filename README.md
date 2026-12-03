@@ -124,7 +124,7 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
 
 请确认 `wails3` 所在的 Go 工具目录已加入 `PATH`。构建脚本生成图标和 Wails 绑定，运行 Go 测试、Go vet 和前端专项检查。本地默认额外检查五家网盘的登录窗口能否打开，装有 Windows SDK 时再运行一次代码签名自检。CI 使用同一构建脚本，跳过需要交互桌面的登录窗口检查，并打包、核对安装器及上传产物。
 
-准备新版本时先用 `./scripts/set-version.ps1 -Version 1.0.1` 同步三处版本号（加 `-DryRun` 只检查），再补 CHANGELOG 与 README。配置代码签名证书后，`./scripts/sign-windows-bundle.ps1` 可给已打包的文件补签名与时间戳并重算校验和。
+准备新版本时先用 `./scripts/set-version.ps1 -Version 1.0.1` 同步三处版本号（加 `-DryRun` 只检查），再补 CHANGELOG 与 README。配置代码签名证书后，`./scripts/sign-windows-bundle.ps1` 可给已打包的文件补签名与时间戳并重算校验和。发布公开后按[发布前检查](docs/RELEASE-CHECKLIST.md)第 6 步用 `gpgv` 核对 APT 签名与 `Packages.gz` 哈希。
 
 Linux CI 会按架构和 APT 解析出的依赖清单复用 Debian 包缓存。依赖版本变化时自动重新下载。
 
