@@ -95,7 +95,7 @@ Linux 构建、APT 源发布及保留历史索引的流程见[桌面版分发文
 
 ### Windows 在线更新
 
-Windows 客户端可在「传输设置 → 应用更新」检查 [GitHub Releases](https://github.com/makessr/MultiPan/releases) 中的正式版本。下载优先走 gh-proxy.com 和 ghproxy.net，失败时自动切换，GitHub 直连兜底。1.0.1 不带 Authenticode 证书，客户端会拒绝安装未签名的更新包，因此本版请从 Releases 手动下载覆盖安装；配置证书后再按[签名与发布流程](docs/UPDATE-RELEASE.md)恢复自动更新，并核对 x64 和 ARM64 的清单与安装包。
+Windows 客户端可在「传输设置 → 应用更新」检查 [GitHub Releases](https://github.com/makessr/MultiPan/releases) 中的正式版本。下载优先走 gh-proxy.com 和 ghproxy.net，失败时自动切换，GitHub 直连兜底。1.0.2 起默认只校验 Ed25519 更新清单、安装包长度与 SHA-256，未签名安装包也能在线更新；清单声明 `require_authenticode` 时仍强制验证 Authenticode。1.0.1 及更早客户端会拒绝未签名更新包，需要从 Releases 手动覆盖安装一次。签名与严格模式见[签名与发布流程](docs/UPDATE-RELEASE.md)。
 
 
 ## 开发计划

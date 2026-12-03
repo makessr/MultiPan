@@ -175,7 +175,7 @@ func (s *DesktopService) DownloadApplicationUpdate(version string) (ApplicationU
 	if dir == "" || ctx.Err() != nil {
 		return ApplicationUpdateDownload{Cancelled: true}, nil
 	}
-	path, err := verified.StageSignedInstaller(ctx, dir)
+	path, err := verified.StageVerifiedInstaller(ctx, dir)
 	if err == context.Canceled {
 		return ApplicationUpdateDownload{Cancelled: true}, nil
 	}

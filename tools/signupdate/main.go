@@ -31,7 +31,7 @@ func run() error {
 	keyFile := flag.String("private-key", "", "local PKCS#8 Ed25519 private key (PEM)")
 	output := flag.String("output-dir", "", "new directory for signed update metadata")
 	validity := flag.Duration("validity", 7*24*time.Hour, "manifest validity, up to 720h")
-	requireAuthenticode := flag.Bool("require-authenticode", false, "require a trusted embedded Windows installer signature before signing the manifest")
+	requireAuthenticode := flag.Bool("require-authenticode", false, "require a trusted embedded Windows installer signature and record it in the manifest so clients enforce it")
 	flag.Parse()
 	if *installer == "" || *version == "" || *keyFile == "" || *output == "" || flag.NArg() != 0 {
 		flag.Usage()
@@ -62,7 +62,7 @@ func run() error {
 		return err
 	}
 	defer clear(key)
-	raw, signature, err := installation.SignUpdateManifest(asset, filepath.Base(*installer), *version, arch, time.Now(), *validity, key)
+	raw, signature, err := installation.SignUpdateManifest(asset, filepath.Base(*installer), *version, arch, time.Now(), *validity, key, *requireAuthenticode)
 	if err != nil {
 		return err
 	}

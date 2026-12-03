@@ -53,6 +53,33 @@ func TestWindowsUpdateRejectsMixedArchitectures(t *testing.T) {
 	}
 }
 
+func TestSignedManifestRecordsAuthenticodeRequirement(t *testing.T) {
+	now := time.Now()
+	public, private, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const version, arch = "0.99.2", "amd64"
+	asset := updatePEFixture(pe.IMAGE_FILE_MACHINE_AMD64)
+	name := updateInstallerName(version, arch)
+	for _, required := range []bool{false, true} {
+		raw, sig, err := SignUpdateManifest(bytes.NewReader(asset), name, version, arch, now, time.Hour, private, required)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := bytes.Contains(raw, []byte(`"require_authenticode": true`)); got != required {
+			t.Fatalf("manifest require_authenticode=%t, want %t", got, required)
+		}
+		release, err := VerifyFirstInstallManifest(bytes.NewReader(raw), bytes.NewReader(sig), public, version, arch, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if release.manifest.RequireAuthenticode != required {
+			t.Fatalf("verified require_authenticode=%t, want %t", release.manifest.RequireAuthenticode, required)
+		}
+	}
+}
+
 func updatePEFixture(machine uint16) []byte {
 	dos := make([]byte, 64)
 	copy(dos, "MZ")
