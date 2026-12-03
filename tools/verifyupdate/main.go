@@ -105,8 +105,11 @@ func run() error {
 	if filepath.Base(*installer) != update.AssetName() {
 		return errors.New("安装包文件名与签名清单不一致")
 	}
+	if *requireAuthenticode && !update.RequiresAuthenticode() {
+		return errors.New("更新清单未声明 require_authenticode，无法强制验证安装包签名")
+	}
 	openInstaller := openRegular
-	if *requireAuthenticode || *firstInstall != "" {
+	if *requireAuthenticode {
 		openInstaller = installation.OpenSignedUpdateInstaller
 	}
 	asset, err := openInstaller(*installer)
