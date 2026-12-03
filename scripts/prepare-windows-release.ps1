@@ -1,4 +1,4 @@
-param(
+﻿param(
  [Parameter(Mandatory)][string]$X64Installer,
  [Parameter(Mandatory)][string]$Arm64Installer,
  [Parameter(Mandatory)][string]$PrivateKey,
