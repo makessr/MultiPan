@@ -15,7 +15,7 @@ import (
 
 func TestTrashReceiptsAndReadOnlyRecovery(t *testing.T) {
 	for _, kind := range []string{"baidu", "pan123", "quark"} {
-		for _, mode := range []string{"success", "folder", "pending", "silent-success", "ack-lost", "recycle-mismatch", "missing-recycle", "replaced-before-submit", "initial-save-failed", "checkpoint-failed", "final-save-failed"} {
+		for _, mode := range []string{"success", "folder", "pending", "silent-success", "ack-lost", "recycle-mismatch", "missing-recycle", "replaced-before-submit", "initial-save-failed", "checkpoint-failed", "final-save-failed", "recycle-oversized-terminal"} {
 			t.Run(kind+"/"+mode, func(t *testing.T) {
 				statePath := filepath.Join(t.TempDir(), "state.enc")
 				m, e := NewManager(statePath, nil)
@@ -139,6 +139,11 @@ func TestTrashReceiptsAndReadOnlyRecovery(t *testing.T) {
 							rows = append(rows, item)
 						} else {
 							rows = append(rows, map[string]any{"FileId": json.Number(rid), "ParentFileId": 10, "FileName": name, "Type": dir, "Size": size, "Trashed": recycle})
+							if recycle && mode == "recycle-oversized-terminal" {
+								for i := 0; i < 100; i++ {
+									rows = append(rows, map[string]any{"FileId": json.Number(fmt.Sprint(500 + i)), "ParentFileId": 10, "FileName": fmt.Sprint("旧项目", i), "Type": 0, "Size": size, "Trashed": true})
+								}
+							}
 						}
 					}
 					if mode == "checkpoint-failed" && !preparing {
@@ -203,7 +208,7 @@ func TestTrashReceiptsAndReadOnlyRecovery(t *testing.T) {
 					t.Fatal(e)
 				}
 				want := "unknown"
-				if mode == "success" || mode == "folder" || mode == "ack-lost" {
+				if mode == "success" || mode == "folder" || mode == "ack-lost" || mode == "recycle-oversized-terminal" {
 					want = "confirmed"
 				}
 				if mode == "replaced-before-submit" || mode == "checkpoint-failed" {

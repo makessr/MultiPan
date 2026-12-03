@@ -231,37 +231,107 @@ func TestRecycle123ExplicitEndAndUnknownType(t *testing.T) {
 	}
 }
 
-func TestRecycle123TerminalArrayBrowseOnly(t *testing.T) {
+func recycle123MetadataClient(t *testing.T, rows []any, total, length, next any) *http.Client {
+	t.Helper()
+	return &http.Client{Transport: quarkTransport(func(r *http.Request) (*http.Response, error) {
+		if r.Method != http.MethodGet || r.URL.Path != "/b/api/file/list/new" || r.URL.Query().Get("trashed") != "true" ||
+			r.URL.Query().Get("limit") != "100" || r.URL.Query().Get("Page") != "1" {
+			t.Fatal("unexpected 123 recycle read", r.URL)
+		}
+		data := map[string]any{"InfoList": rows, "Total": total, "Next": next}
+		if length != nil {
+			data["Len"] = length
+		}
+		b, _ := json.Marshal(map[string]any{"code": 0, "data": data})
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(string(b)))}, nil
+	})}
+}
+
+func TestRecycle123TerminalInventory(t *testing.T) {
 	a := recycleFixtureAccount("pan123")
 	for _, tt := range []struct {
-		name  string
-		count int
-		total any
-		next  int
-		want  bool
+		name       string
+		count      int
+		total      any
+		length     any
+		next       int
+		complete   bool
+		browseOnly bool
 	}{
-		{"oversized terminal", 101, 101, -1, true},
-		{"decimal count", 1, json.RawMessage("1.0"), -1, true},
-		{"nonterminal overflow", 101, 101, 50, false},
-		{"above browse bound", 1001, 1001, -1, false},
-		{"unknown total type", 1, "unverified", -1, false},
+		{"oversized terminal with agreeing length", 101, 101, 101, -1, true, false},
+		{"oversized terminal without length", 101, 101, nil, -1, true, false},
+		{"oversized terminal total mismatch", 101, 102, 101, -1, false, true},
+		{"oversized terminal length mismatch", 101, 101, 100, -1, false, true},
+		{"nonterminal overflow", 101, 101, 101, 50, false, false},
+		{"above single response bound", 1001, 1001, 1001, -1, false, false},
+		{"decimal count", 1, json.RawMessage("1.0"), nil, -1, false, true},
+		{"unknown total type", 1, "unverified", nil, -1, false, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			rows := make([]any, tt.count)
 			for i := range rows {
 				rows[i] = recycleFixtureRow("pan123", strconv.Itoa(i+1))
 			}
-			client := recycleFixtureClient(t, "pan123", rows, tt.total, tt.next, 1)
+			client := recycle123MetadataClient(t, rows, tt.total, tt.length, tt.next)
 			browse, err := listAccountRecyclePage(context.Background(), client, a, 1, true)
-			if tt.want {
-				if err != nil || !browse.BrowseOnly || browse.HasMore || len(browse.Items) != tt.count || browse.Items[0].RestoreHandle != "" {
+			switch {
+			case tt.complete:
+				if err != nil || browse.BrowseOnly || browse.HasMore || browse.Incomplete || len(browse.Items) != tt.count {
+					t.Fatalf("whole inventory was not accepted: %d rows, %v", len(browse.Items), err)
+				}
+				write, err := listAccountRecycle(context.Background(), client, a, 1)
+				if err != nil || write.BrowseOnly || write.HasMore || len(write.Items) != tt.count {
+					t.Fatalf("whole inventory was not accepted for receipt checks: %d rows, %v", len(write.Items), err)
+				}
+			case tt.browseOnly:
+				if err != nil || !browse.BrowseOnly || browse.HasMore || len(browse.Items) != tt.count {
 					t.Fatalf("expected bounded read-only listing: %d rows, %v", len(browse.Items), err)
 				}
-			} else if err == nil {
-				t.Fatal("accepted an unverified listing")
+				if _, err := listAccountRecycle(context.Background(), client, a, 1); err == nil {
+					t.Fatal("unsafe list accepted for write preflight")
+				}
+			default:
+				if err == nil {
+					t.Fatal("accepted an unverified listing")
+				}
+				if _, err := listAccountRecycle(context.Background(), client, a, 1); err == nil {
+					t.Fatal("unsafe list accepted for write preflight")
+				}
 			}
-			if _, err := listAccountRecycle(context.Background(), client, a, 1); err == nil {
-				t.Fatal("unsafe list accepted for write preflight")
+		})
+	}
+}
+
+func TestPan123TerminalInventoryComplete(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		total   string
+		length  string
+		invalid bool
+		page    int
+		rows    int
+		want    bool
+	}{
+		{"first page agrees", "101", "101", false, 1, 101, true},
+		{"later page cumulative total", "201", "", false, 2, 101, true},
+		{"later page ignores per-page total", "101", "", false, 2, 101, false},
+		{"null length", "101", "null", false, 1, 101, true},
+		{"contradictory length", "101", "-1", false, 1, 101, false},
+		{"empty page", "0", "", false, 1, 0, false},
+		{"invalid total flag", "101", "101", true, 1, 101, false},
+		{"missing total", "", "", false, 1, 101, false},
+		{"above single response bound", "1001", "1001", false, 1, 1001, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var total, length json.RawMessage
+			if tt.total != "" {
+				total = json.RawMessage(tt.total)
+			}
+			if tt.length != "" {
+				length = json.RawMessage(tt.length)
+			}
+			if got := pan123TerminalInventoryComplete(total, length, tt.invalid, tt.page, tt.rows); got != tt.want {
+				t.Fatalf("got %v, want %v", got, tt.want)
 			}
 		})
 	}
