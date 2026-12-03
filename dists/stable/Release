@@ -1,0 +1,18 @@
+Acquire-By-Hash: yes
+Architectures: amd64 arm64
+Codename: stable
+Components: main
+Date: Thu, 03 Dec 2026 12:51:09 +0000
+Label: MultiPan
+Origin: MultiPan
+Suite: stable
+SHA256:
+ f4f947d83eff93f34c0571f425aff822c9b9206819407c39cd972ffc6e9d8086              750 main/binary-amd64/Packages
+ c813309e9247b13d019a9e29a54fdcfe47f22f7100b1adec68edb69ae27fd345              519 main/binary-amd64/Packages.gz
+ b01d91eb6c7d06ea1a5ee690a2f39c8d7791c2b30d8fa18e8826864db88d043f              750 main/binary-arm64/Packages
+ 57f94f19530c08d2adcd26a3b21144cfb18520250899a02674d652109b4e6673              518 main/binary-arm64/Packages.gz
+SHA512:
+ c470616ced943b3fe485fc9c709930e6fd85eb6842f468c305b4604ee5307adbc94a31088eed7fbf995aad723da3d878a82e7c9c16b866275995ac1451c21f80              750 main/binary-amd64/Packages
+ 92f810332f303976cc9522dbcccbc6a5f4f226864c31f989e72004b626997b82c29af5fb3ec7123affe5a6088c9c9cbd336063a8f2e0a8d01c97b213f5a9d1e2              519 main/binary-amd64/Packages.gz
+ 401b45bbbb999acd4931c998c2189545fe234b8852c0a593f3c0a8e82401eaeb2153d4a057d7cf314d9be9b628da88a0d8a035ade448a80cc5991a8d44e455a9              750 main/binary-arm64/Packages
+ f2e6cca48f2935ed560e9cb131a39b641ea754d0a744f1ebeb43007a928979c7b5ab648aa57438d767978364c3c9221f63e8fcce28c9294f95cec4da8b918473              518 main/binary-arm64/Packages.gz

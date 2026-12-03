@@ -1,0 +1,18 @@
+Package: multipan
+Architecture: arm64
+Version: 1.0.2
+Priority: optional
+Section: utils
+Maintainer: MultiPan <46600469+makessr@users.noreply.github.com>
+Depends: libgtk-4-1, libwebkitgtk-6.0-4, xdg-utils
+Recommends: gnome-keyring
+Filename: pool/main/m/multipan/arm64/multipan_1.0.2_arm64.deb
+Size: 5139524
+MD5sum: 7711cf983b13535123c50bd6e529110c
+SHA1: ff522b82fc24d7fab129e449256146c3e3083b0b
+SHA256: de4ff0411f00ff84948ff679fae5567bcd5f1b7ca498041129a48e20fd77dfde
+SHA512: d06448329756cbcad3aeae370a3a005efa8fcd4b5e2f65535069a4524f5865360b32c96ea8c8044d7c23622a51c77b06c4aec4bb5c5b6f288d9eb0efd453d19b
+Homepage: https://github.com/makessr/MultiPan
+Description: MultiPan desktop cloud drive client
+ Manage files and upload to multiple cloud drives.
+
