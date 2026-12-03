@@ -71,6 +71,51 @@ func openUpdateInstaller(path string) (*os.File, error) {
 	return file, nil
 }
 
+// verifyUpdateAuthenticodePolicy enforces the Windows trust policy when the
+// signed release requires it. Otherwise an unsigned installer is accepted and
+// any present signature must still verify, so releases without a code-signing
+// certificate can keep in-app updates while signed ones stay strict.
+func verifyUpdateAuthenticodePolicy(file *os.File, flags uint32, required bool) error {
+	if required {
+		return verifyUpdateAuthenticode(file, flags)
+	}
+	embedded, err := updateInstallerHasSignature(file)
+	if err != nil {
+		return err
+	}
+	if !embedded {
+		return nil
+	}
+	return verifyUpdateAuthenticode(file, flags)
+}
+
+func updateInstallerHasSignature(file *os.File) (bool, error) {
+	size, err := updateInstallerSize(file)
+	if err != nil {
+		return false, err
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return false, err
+	}
+	installer, parseErr := pe.NewFile(file)
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return false, err
+	}
+	if parseErr != nil {
+		return false, errors.New("更新安装包必须为 Windows x64 或 ARM64 可执行文件")
+	}
+	header, ok := installer.OptionalHeader.(*pe.OptionalHeader64)
+	if !ok || header.NumberOfRvaAndSizes <= pe.IMAGE_DIRECTORY_ENTRY_SECURITY {
+		return false, nil
+	}
+	certificate := header.DataDirectory[pe.IMAGE_DIRECTORY_ENTRY_SECURITY]
+	if certificate.VirtualAddress == 0 || certificate.Size < 8 ||
+		uint64(certificate.VirtualAddress)+uint64(certificate.Size) > size {
+		return false, nil
+	}
+	return true, nil
+}
+
 func verifyUpdateAuthenticode(file *os.File, flags uint32) error {
 	size, err := updateInstallerSize(file)
 	if err != nil {

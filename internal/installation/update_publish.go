@@ -12,7 +12,9 @@ import (
 
 // SignUpdateManifest builds the signed update description from complete
 // installer bytes. The caller supplies the installer and the release key.
-func SignUpdateManifest(asset io.Reader, filename, version, arch string, published time.Time, validity time.Duration, key ed25519.PrivateKey) ([]byte, []byte, error) {
+// Pass requireAuthenticode when the installer carries a trusted Authenticode
+// signature that clients must enforce before installation.
+func SignUpdateManifest(asset io.Reader, filename, version, arch string, published time.Time, validity time.Duration, key ed25519.PrivateKey, requireAuthenticode ...bool) ([]byte, []byte, error) {
 	if len(key) != ed25519.PrivateKeySize || !validVersion(version) ||
 		!SupportedUpdateArchitecture(arch) || filename != updateInstallerName(version, arch) || published.IsZero() ||
 		validity <= 0 || validity > maxUpdateValidity {
@@ -28,6 +30,9 @@ func SignUpdateManifest(asset io.Reader, filename, version, arch string, publish
 		Format: 1, Version: version, Platform: InstallerPlatform(arch),
 		Published: published, Expires: published.Add(validity),
 		Asset: filename, Size: size, SHA256: hex.EncodeToString(digest.Sum(nil)),
+	}
+	if len(requireAuthenticode) > 0 {
+		m.RequireAuthenticode = requireAuthenticode[0]
 	}
 	raw, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {

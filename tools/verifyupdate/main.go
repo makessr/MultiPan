@@ -57,9 +57,12 @@ func run() error {
 			return err
 		}
 		if *stageDir != "" {
+			if *requireAuthenticode && !update.RequiresAuthenticode() {
+				return errors.New("更新清单未声明 require_authenticode，无法强制验证安装包签名")
+			}
 			stage := update.StageInstaller
 			if *requireAuthenticode {
-				stage = update.StageSignedInstaller
+				stage = update.StageVerifiedInstaller
 			}
 			path, err := stage(context.Background(), *stageDir)
 			if err != nil {

@@ -23,14 +23,15 @@ const (
 )
 
 type updateManifest struct {
-	Format    int       `json:"format"`
-	Version   string    `json:"version"`
-	Platform  string    `json:"platform"`
-	Published time.Time `json:"published"`
-	Expires   time.Time `json:"expires"`
-	Asset     string    `json:"asset"`
-	Size      int64     `json:"size"`
-	SHA256    string    `json:"sha256"`
+	Format              int       `json:"format"`
+	Version             string    `json:"version"`
+	Platform            string    `json:"platform"`
+	Published           time.Time `json:"published"`
+	Expires             time.Time `json:"expires"`
+	Asset               string    `json:"asset"`
+	Size                int64     `json:"size"`
+	SHA256              string    `json:"sha256"`
+	RequireAuthenticode bool      `json:"require_authenticode,omitempty"`
 }
 
 // VerifiedUpdate describes a release authenticated by the publisher key.
@@ -44,6 +45,10 @@ var ErrSameUpdateVersion = errors.New("更新清单版本与当前版本一致")
 
 func (u VerifiedUpdate) Version() string   { return u.manifest.Version }
 func (u VerifiedUpdate) AssetName() string { return u.manifest.Asset }
+
+// RequiresAuthenticode reports whether the signed manifest makes Windows
+// Authenticode verification mandatory before installation.
+func (u VerifiedUpdate) RequiresAuthenticode() bool { return u.manifest.RequireAuthenticode }
 
 func VerifyUpdateManifest(metadata, detachedSignature io.Reader, trustedPublisher ed25519.PublicKey, installedVersion, arch string, now time.Time) (VerifiedUpdate, error) {
 	if !validVersion(installedVersion) {

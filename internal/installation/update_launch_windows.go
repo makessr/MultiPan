@@ -77,7 +77,7 @@ func (u VerifiedUpdate) LaunchSignedInstaller(ctx context.Context, savedPath str
 	if err := u.VerifyInstallerArchitecture(file); err != nil {
 		return nil, err
 	}
-	if err := verifyUpdateAuthenticode(file, windows.WTD_MOTW); err != nil {
+	if err := verifyUpdateAuthenticodePolicy(file, windows.WTD_MOTW, m.RequireAuthenticode); err != nil {
 		return nil, err
 	}
 	if err := ctx.Err(); err != nil {

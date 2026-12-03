@@ -3,7 +3,8 @@ param(
  [Parameter(Mandatory)][string]$Arm64Installer,
  [Parameter(Mandatory)][string]$PrivateKey,
  [Parameter(Mandatory)][ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+$')][string]$PreviousVersion,
- [Parameter(Mandatory)][string]$OutputDirectory
+ [Parameter(Mandatory)][string]$OutputDirectory,
+ [switch]$RequireAuthenticode
 )
 $ErrorActionPreference = 'Stop'
 
@@ -52,13 +53,18 @@ try {
   if ([Diagnostics.FileVersionInfo]::GetVersionInfo($installer).ProductVersion -ne $version) {
    throw "$($package.Platform) 安装包的产品版本与客户端版本不一致。"
   }
-  $signature = Get-AuthenticodeSignature -LiteralPath $installer
-  if ($signature.Status -ne 'Valid' -or $signature.SignatureType -ne 'Authenticode' -or !$signature.TimeStamperCertificate) {
-   throw "$($package.Platform) 安装包需要可信的内嵌 Authenticode 签名及时间戳。"
+  if ($RequireAuthenticode) {
+   $signature = Get-AuthenticodeSignature -LiteralPath $installer
+   if ($signature.Status -ne 'Valid' -or $signature.SignatureType -ne 'Authenticode' -or !$signature.TimeStamperCertificate) {
+    throw "$($package.Platform) 安装包需要可信的内嵌 Authenticode 签名及时间戳。"
+   }
   }
 
   $metadata = Join-Path $stage ('metadata-' + $package.Arch)
-  $report = & go run -buildvcs=false ./tools/signupdate -installer $installer -version $version -private-key $keyFile.FullName -output-dir $metadata -require-authenticode
+  $signArguments = @('-installer', $installer, '-version', $version, '-private-key', $keyFile.FullName,
+   '-output-dir', $metadata)
+  if ($RequireAuthenticode) { $signArguments += '-require-authenticode' }
+  $report = & go run -buildvcs=false ./tools/signupdate @signArguments
   if ($LASTEXITCODE -ne 0) { throw "$($package.Platform) 安装包的更新清单签名失败。" }
   $result = ($report -join "`n") | ConvertFrom-Json
   if ($result.publisherKey -ne $publisher) { throw '发行私钥和客户端预置公钥不匹配。' }
@@ -66,7 +72,8 @@ try {
   $manifest = Join-Path $metadata $package.Manifest
   $detachedSignature = Join-Path $metadata $package.Signature
   $verifyArguments = @('-arch', $package.Arch, '-publisher-key', $publisher, '-installer', $installer,
-   '-manifest', $manifest, '-signature', $detachedSignature, '-require-authenticode')
+   '-manifest', $manifest, '-signature', $detachedSignature)
+  if ($RequireAuthenticode) { $verifyArguments += '-require-authenticode' }
   $null = & go run -buildvcs=false ./tools/verifyupdate -first-install-version $version @verifyArguments
   if ($LASTEXITCODE -ne 0) { throw "$($package.Platform) 首次安装发行源验证失败。" }
   $null = & go run -buildvcs=false ./tools/verifyupdate -installed-version $PreviousVersion @verifyArguments

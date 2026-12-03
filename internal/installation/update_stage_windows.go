@@ -22,11 +22,12 @@ func (u VerifiedUpdate) StageInstaller(ctx context.Context, dir string) (output 
 	return u.stageInstaller(ctx, dir, nil)
 }
 
-// StageSignedInstaller additionally enforces the Windows trust policy on
-// the same open file before publication.
-func (u VerifiedUpdate) StageSignedInstaller(ctx context.Context, dir string) (string, error) {
+// StageVerifiedInstaller additionally applies the Windows trust policy on the
+// same open file before publication. The signed manifest decides whether
+// Authenticode is mandatory; an unsigned installer is accepted when it is not.
+func (u VerifiedUpdate) StageVerifiedInstaller(ctx context.Context, dir string) (string, error) {
 	return u.stageInstaller(ctx, dir, func(file *os.File) error {
-		return verifyUpdateAuthenticode(file, windows.WTD_MOTW)
+		return verifyUpdateAuthenticodePolicy(file, windows.WTD_MOTW, u.manifest.RequireAuthenticode)
 	})
 }
 
